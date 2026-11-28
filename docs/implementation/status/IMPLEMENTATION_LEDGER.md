@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-29 · Stage 09.1 submits focused private I1 remediation
+
+At executable revision `f91b6c0`, all 185,000 joined lane samples meet the chronological binary64 capture and delivery checks. The pre-window DC reference retains the original 1.125e−15 FS wet-error bound and zero converted-word differences. The prepared lane preserves its accepted source serial through reset. Fourteen compiled defects and six timing evidence substitutions reached their behavioral rejection boundaries. The optimized FIR, lag and bank computations preserve the prepared payload and live heap counts. The complete frozen qualification passed. Both short B=17 probes met their percentile limits, but 3,865 one-sample misses remained unresolved in the submitted probe. A separate scheduler trace found 24 callbacks with traced running time above deadline. The real-time gate remains open. [Stage 09.1 handoff and receipts](STAGE_09_1_I1_PRODUCTION_REMEDIATION.md)
+
 ## 2026-11-28 · Review 9 withholds isolated production Rust I1 qualification
 
 Reviewed executable source `9fd6aee` and handoff `a4d7d36` against the clean Review 8.4 entry. The fresh joined replay reproduced the first binary64 P/A4/cache mismatch at tick 4383. All 185,000 converted samples matched. The timing matrix failed two moving-stereo percentile limits and recorded 158,500 misses. Stress recorded seven further misses, and independent 192 kHz reruns confirmed missed wall deadlines. A separate reset probe confirmed that production accepts a smaller acquisition serial in the new generation, contrary to the monotone source-serial contract. Prepared memory, measured heap, partition, denormal, compiled defect and frozen/shipping regression evidence retain their observed passes. Continue focused private remediation of R9-1 through R9-3. Baseline injected S4a and the existing downstream gates retain their scope. [Independent review](REVIEW_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)

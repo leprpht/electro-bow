@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-11-29 · Submit the chronological capture contract and serial reset correction
+
+Use the bounded chronological binary64 operation order for exact capture-to-delivery comparison. Retain the independent full-window and rectangular QR checks for the underlying mathematics. Keep each lane’s source serial high-water mark through transport reset. Require shared distribution and miss-record grading at production publication and reinspection. Submit R9-1 and R9-3 for independent closure and retain the real-time hold on the measured 192 kHz/B=1 overruns. Request independent review of bounded pre-emission FIR work distribution before any change to the decision schedule. [Stage 09.1 decision request](STAGE_09_1_I1_PRODUCTION_REMEDIATION.md)
+
 ## 2026-11-28 · Hold isolated production Rust I1 and authorize focused remediation
 
 Retain the existing exact binary64 product, A4 and preceding-cache tests. Reconcile the bounded capture evaluation order with an independently reconstructed chronological reference, and retain the full-window and QR comparisons. Preserve the per-lane source serial high-water mark across transport reset. Address worst-case production callback cost and retain auditable timing distributions and missed-event records before repeating the affected matrix and stress measurements. Review 9's disposition applies to private isolated production I1. Baseline injected S4a retains its existing authorization. Final A2, live receipts, supported S5, shipping integration and the remaining downstream gates retain their scope. [Review 9 findings and authorization](REVIEW_09_ISOLATED_RUST_I1_IMPLEMENTATION.md#authorization)
