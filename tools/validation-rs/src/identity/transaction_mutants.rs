@@ -15,8 +15,8 @@ fn cases() -> Vec<Mutant<'static>> {
         Mutant {
             name: "expiry bypass",
             file: "identity/clock.rs",
-            old: "t - anchor >= acquire",
-            new: "t - anchor > acquire",
+            old: "(t - anchor) as u64 >= prepared.acquisition_expiry_ticks",
+            new: "(t - anchor) as u64 > prepared.acquisition_expiry_ticks",
             suite: "i1-events",
             predicate: "elapsed acquisition eligibility",
         },

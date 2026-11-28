@@ -1,6 +1,7 @@
 //! Proposed contiguous stereo arena. Every row describes a disjoint range;
 //! the same builder computes offsets and capacity at each decimator boundary.
 use super::super::candidate::{Candidate, field_offsets};
+use super::super::clock::PreparedAcquisition;
 use crate::{Result, ensure};
 use serde_json::{Value, json};
 use std::mem::{align_of, size_of};
@@ -31,6 +32,7 @@ fn arena(fs: f64) -> (Arena, usize) {
     a.field::<f64>("shared", "o2_coefficients", 6, "prepare");
     a.field::<f64>("shared","fs hp fast_alpha slow_alpha brightness_alpha feature_alpha coefficient_alpha control_alpha",1,"prepare");
     a.field::<u64>("shared","a2_decimation i1_decimation a2_window maximum_lag a2_hop i1_hop projection_budget ramp_ticks",1,"prepare");
+    a.field::<u64>("shared", "acquisition_expiry_ticks", 1, "prepare");
     a.field::<u64>("transport", "generation origin tick reset", 1, "stream");
     a.field::<f64>("controls", "current requested", 6, "stream");
     for lane in ["left", "right"] {
@@ -219,7 +221,7 @@ fn arena(fs: f64) -> (Arena, usize) {
     (a, analysis)
 }
 pub fn prepared() -> Result<Value> {
-    let mut rates = vec![32000., 192000.];
+    let mut rates = vec![32000., 32008.333333333336, 192000.];
     for rate in (40000..=192000).step_by(8000) {
         rates.extend([f64::from(rate).next_down(), f64::from(rate)]);
     }
@@ -232,7 +234,27 @@ pub fn prepared() -> Result<Value> {
             analysis <= 65536 && a.end <= 838860,
             "exact proposed stereo capacity",
         )?;
-        grid.push(json!([rate, analysis, a.end]));
+        let expiry = PreparedAcquisition::new(rate)?.acquisition_expiry_ticks;
+        let field = a
+            .rows
+            .iter()
+            .find(|r| r["field"] == "acquisition_expiry_ticks")
+            .ok_or("prepared acquisition expiry field")?;
+        let fir_words =
+            16 * ((rate / 8000.).floor() as usize + (rate / 16000.).floor() as usize) + 2;
+        ensure(
+            *field
+                == json!({"field":"acquisition_expiry_ticks","owner":"shared","type":"u64",
+            "count":1,"alignment":8,"offset":8*(fir_words+6+8+8),"bytes":8,"lifetime":"prepare"}),
+            "shared acquisition expiry placement",
+        )?;
+        match rate {
+            48000. => ensure(expiry == 5760, "48 kHz expiry")?,
+            192000. => ensure(expiry == 23040, "192 kHz expiry")?,
+            32008.333333333336 => ensure(expiry == 3842, "uneven rate expiry")?,
+            _ => {}
+        }
+        grid.push(json!([rate, analysis, a.end, expiry]));
         if a.end > worst {
             worst = a.end;
             data =
@@ -263,8 +285,8 @@ pub fn prepared() -> Result<Value> {
     stack.field::<f32>("tick", "converted", 2, "one frame");
     ensure(
         data["rate"] == 192000f64.next_down()
-            && data["analysis_bytes"] == 60936
-            && data["total_bytes"] == 717384,
+            && data["analysis_bytes"] == 60944
+            && data["total_bytes"] == 717392,
         "prepared rate extremum",
     )?;
     Ok(

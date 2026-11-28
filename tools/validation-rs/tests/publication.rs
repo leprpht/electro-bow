@@ -211,3 +211,85 @@ fn dependent_layout_is_strict_after_coherent_rehash() {
         assert!(!reason.contains("digest mismatch"), "{reason}");
     }
 }
+
+#[test]
+fn corrected_contract_requires_graded_results_and_run_local_traces() {
+    use serde_json::json;
+    use sha2::{Digest, Sha256};
+    let tmp = tempfile::tempdir().unwrap();
+    let suite = "i1-contract";
+    let original = tmp.path().join("original");
+    let copy = tmp.path().join("copy");
+    let published = cmd(&original, &[suite]).output().unwrap();
+    assert!(
+        published.status.success(),
+        "{}",
+        String::from_utf8_lossy(&published.stderr)
+    );
+    let receipt = current(&original, suite);
+    let id = receipt["run_id"].as_str().unwrap();
+    let run = copy.join(suite).join(id);
+    fs::create_dir_all(&run).unwrap();
+    fs::File::create(copy.join(suite).join("runner.lock")).unwrap();
+    for entry in fs::read_dir(original.join(suite).join(id)).unwrap() {
+        let file = entry.unwrap();
+        fs::copy(file.path(), run.join(file.file_name())).unwrap();
+    }
+    let report = "evidence.json";
+    let valid = fs::read(run.join(report)).unwrap();
+    let parsed: Value = serde_json::from_slice(&valid).unwrap();
+    let layout = &parsed["results"]["layout"];
+    assert_eq!(layout.get("measured_stack"), Some(&Value::Null));
+    assert_eq!(layout.get("allocator_overhead"), Some(&Value::Null));
+
+    let publish = |file: &str, bytes: &[u8]| {
+        let mut coherent = receipt.clone();
+        coherent["artifacts"][file] = format!("{:x}", Sha256::digest(bytes)).into();
+        fs::write(run.join(file), bytes).unwrap();
+        let bytes = serde_json::to_vec(&coherent).unwrap();
+        fs::write(run.join("receipt.json"), &bytes).unwrap();
+        fs::write(copy.join(suite).join("current.json"), bytes).unwrap();
+    };
+    let inspect = ["inspect", suite];
+    let rejects = |args: &[&str], reason: &str| {
+        let result = cmd(&copy, args).output().unwrap();
+        assert_eq!(result.status.code(), Some(1));
+        assert!(
+            String::from_utf8_lossy(&result.stderr).contains(reason),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    };
+
+    publish(report, &valid);
+    assert!(cmd(&copy, &inspect).output().unwrap().status.success());
+    for (name, replacement, predicate) in [
+        ("joined", Some(Value::Null), "required"),
+        ("arithmetic", None, "required"),
+        ("withdrawal", Some(json!({})), "required"),
+        ("packed", Some(json!([])), "required"),
+        ("layout", Some(json!({})), "required"),
+        ("joined", Some(json!({"cases":[]})), "graded"),
+    ] {
+        let mut probe = parsed.clone();
+        let results = probe["results"].as_object_mut().unwrap();
+        if let Some(value) = replacement {
+            results.insert(name.into(), value);
+        } else {
+            results.remove(name);
+        }
+        publish(report, &serde_json::to_vec(&probe).unwrap());
+        let reason = format!("{predicate} i1-contract section {name}");
+        rejects(&inspect, &reason);
+        if probe["results"]["joined"].is_null() {
+            rejects(&["i1-evidence"], &reason);
+        }
+    }
+
+    publish(report, &valid);
+    let file = "ordinary.f64le";
+    let mut trace = fs::read(run.join(file)).unwrap();
+    trace[0] ^= 1;
+    publish(file, &trace);
+    rejects(&inspect, "graded i1-contract trace ordinary.f64le");
+}

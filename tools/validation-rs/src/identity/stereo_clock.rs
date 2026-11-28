@@ -68,6 +68,7 @@ pub fn schedule(fault: Option<usize>) -> Result<Schedule> {
     const D: usize = 3;
     const M: usize = 327;
     const BUDGET: usize = 5;
+    let prepared = super::clock::PreparedAcquisition::new(48000.)?;
     let fir = pitch::fir(D);
     let mut hp = Vec::new();
     let mut reduced = Vec::new();
@@ -120,7 +121,7 @@ pub fn schedule(fault: Option<usize>) -> Result<Schedule> {
             }
             _ => {}
         }
-        if (phase == Phase::Pending && t - anchor >= 5760)
+        if (phase == Phase::Pending && (t - anchor) as u64 >= prepared.acquisition_expiry_ticks)
             || (phase == Phase::Confirmed && t > expires)
         {
             owner = None;

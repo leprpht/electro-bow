@@ -92,15 +92,24 @@ fn decode(group: &[Value], generation: i64) -> Option<Actions<'_>> {
     a.gesture = PRIORITY.iter().copied().find(|k| seen.contains(k));
     Some(a)
 }
-fn deadline(rate: f64) -> Result<usize> {
-    use num_rational::BigRational;
-    use num_traits::ToPrimitive;
-    let r = BigRational::from_float(rate).ok_or("invalid sample rate")?;
-    ((r * BigRational::new(3.into(), 25.into()))
-        .ceil()
-        .to_integer())
-    .to_usize()
-    .ok_or_else(|| "invalid acquisition interval".into())
+/// Immutable shared acquisition timing for the prepared sample rate.
+pub(super) struct PreparedAcquisition {
+    pub acquisition_expiry_ticks: u64,
+}
+impl PreparedAcquisition {
+    pub fn new(rate: f64) -> Result<Self> {
+        use num_rational::BigRational;
+        use num_traits::ToPrimitive;
+        let r = BigRational::from_float(rate).ok_or("invalid sample rate")?;
+        let acquisition_expiry_ticks = (r * BigRational::new(3.into(), 25.into()))
+            .ceil()
+            .to_integer()
+            .to_u64()
+            .ok_or("invalid acquisition interval")?;
+        Ok(Self {
+            acquisition_expiry_ticks,
+        })
+    }
 }
 struct Job {
     owner: Token,
@@ -137,7 +146,7 @@ fn replay_with_fault(
     let da = (rate / 8000.).floor() as usize;
     let ha = da * (0.005 * rate / da as f64 + 0.5).floor() as usize;
     let budget = ((4. * fa / 65.).ceil() as usize + 1).div_ceil(hop);
-    let acquire = deadline(rate)?;
+    let prepared = PreparedAcquisition::new(rate)?;
     let mut serial = 0;
     let mut generation = 0;
     let mut owner = None;
@@ -230,7 +239,7 @@ fn replay_with_fault(
                 Some("compatible") if owner.is_some() && owner == live => phase = "active",
                 _ => {}
             }
-            if (phase == "pending" && t - anchor >= acquire)
+            if (phase == "pending" && (t - anchor) as u64 >= prepared.acquisition_expiry_ticks)
                 || (phase == "confirmed" && t as i64 > expiry)
             {
                 owner = None;

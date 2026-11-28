@@ -189,7 +189,12 @@ pub fn inspect(dir: &Path, suite: &str) -> Result<Value> {
                 "source provenance disagrees with receipt",
             )?;
         }
-        let payload = dependent(&fs::read(run.join("evidence.json"))?, suite, &r.run_id)?;
+        let payload = dependent(
+            &fs::read(run.join("evidence.json"))?,
+            suite,
+            &r.run_id,
+            &run,
+        )?;
         if r.schema == 3 {
             crate::qualification::validate_children(
                 &run,
@@ -203,7 +208,7 @@ pub fn inspect(dir: &Path, suite: &str) -> Result<Value> {
     Ok(value)
 }
 
-pub(crate) fn dependent(bytes: &[u8], suite: &str, id: &str) -> Result<Value> {
+pub(crate) fn dependent(bytes: &[u8], suite: &str, id: &str, run: &Path) -> Result<Value> {
     let payload = evidence::strict(bytes)?;
     ensure(
         payload["run_id"] == id
@@ -220,10 +225,7 @@ pub(crate) fn dependent(bytes: &[u8], suite: &str, id: &str) -> Result<Value> {
         )?;
     }
     if suite == "i1-contract" {
-        ensure(
-            payload["results"]["layout"] == crate::identity::layout::prepared()?,
-            "dependent corrected layout field contract",
-        )?;
+        crate::identity::stereo::validate_contract(&payload["results"], run)?;
     }
     Ok(payload)
 }

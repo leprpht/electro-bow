@@ -125,6 +125,7 @@ impl Eligibility {
 }
 mod closure;
 pub use closure::qualify;
+pub(crate) use closure::validate_contract;
 struct Lane<'a> {
     kernel: &'a Kernel,
     current: Option<super::epoch::Epoch<'a>>,

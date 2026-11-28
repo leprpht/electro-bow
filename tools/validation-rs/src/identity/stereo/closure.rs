@@ -1,6 +1,7 @@
 //! Acceptance side. Derive the normalized stream from the scheduled carrier,
 //! independent four-bank implementation and rectangular full-window QR.
 use super::*;
+use crate::evidence;
 use crate::identity::{Bank, paths, stereo_clock};
 use std::io::{BufWriter, Write};
 
@@ -301,4 +302,69 @@ pub fn qualify(out: &Path) -> Result<Value> {
     Ok(
         json!({"joined":joined,"withdrawal":deadlines,"packed":qr,"layout":layout,"arithmetic":faults}),
     )
+}
+
+/// A receipt authenticates the submitted bytes. Establish what those bytes
+/// should contain from the registered fixtures and the independent graders.
+struct GradedContract {
+    results: Value,
+    traces: std::collections::BTreeMap<String, String>,
+}
+impl GradedContract {
+    fn replay() -> Result<Self> {
+        let scratch = tempfile::tempdir()?;
+        let results = qualify(scratch.path())?;
+        let mut traces = std::collections::BTreeMap::new();
+        for case in results["joined"]["cases"]
+            .as_array()
+            .ok_or("graded stereo cases")?
+        {
+            let name = format!(
+                "{}.f64le",
+                case["case"].as_str().ok_or("graded stereo case name")?
+            );
+            traces.insert(name.clone(), evidence::digest(&scratch.path().join(name))?);
+        }
+        Ok(Self { results, traces })
+    }
+}
+
+pub(crate) fn validate_contract(results: &Value, run: &Path) -> Result<()> {
+    const SECTIONS: [&str; 5] = ["joined", "withdrawal", "packed", "arithmetic", "layout"];
+    let sections = results
+        .as_object()
+        .ok_or("corrected contract results object")?;
+    for name in SECTIONS {
+        let present = match name {
+            "withdrawal" | "packed" => results[name].as_array().is_some_and(|v| !v.is_empty()),
+            _ => results[name].as_object().is_some_and(|v| !v.is_empty()),
+        };
+        ensure(present, &format!("required i1-contract section {name}"))?;
+    }
+    ensure(
+        sections.len() == SECTIONS.len(),
+        "corrected contract section inventory",
+    )?;
+
+    // Multiple child/artifact reads in one process share only the locally
+    // graded expectation. Every submitted report and trace is checked anew.
+    static REFERENCE: std::sync::OnceLock<std::result::Result<GradedContract, String>> =
+        std::sync::OnceLock::new();
+    let reference = REFERENCE
+        .get_or_init(|| GradedContract::replay().map_err(|e| e.to_string()))
+        .as_ref()
+        .map_err(|e| format!("corrected contract reference: {e}"))?;
+    for name in SECTIONS {
+        ensure(
+            results[name] == reference.results[name],
+            &format!("graded i1-contract section {name}"),
+        )?;
+    }
+    for (file, expected) in &reference.traces {
+        ensure(
+            evidence::digest(&run.join(file))? == *expected,
+            &format!("graded i1-contract trace {file}"),
+        )?;
+    }
+    Ok(())
 }

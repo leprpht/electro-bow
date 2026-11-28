@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, fs, path::Path};
 pub(crate) const PRODUCERS: &[&str] = &[
+    "i1-contract",
     "i1-stationary",
     "i1-motion",
     "i1-stereo",
@@ -13,7 +14,6 @@ pub(crate) const PRODUCERS: &[&str] = &[
     "i1-path-mutants",
     "i1-transaction-mutants",
     "i1-layout",
-    "i1-contract",
     "i1-qr",
     "i1-capture",
     "i1-review82",
@@ -64,7 +64,7 @@ pub fn run(root: &Path) -> Result<Value> {
             .join(receipt["run_id"].as_str().ok_or("run id")?);
         let id = receipt["run_id"].as_str().ok_or("run id")?;
         let bytes = fs::read(base.join("evidence.json"))?;
-        let payload = publication::dependent(&bytes, s, id)?;
+        let payload = publication::dependent(&bytes, s, id, &base)?;
         if matches!(s, "i1-layout" | "i1-contract") {
             let mut rejected = Vec::new();
             let text = std::str::from_utf8(&bytes)?;
@@ -77,7 +77,7 @@ pub fn run(root: &Path) -> Result<Value> {
             ] {
                 let probe = text.replacen("{", &format!("{{\"extension\":{bad},"), 1);
                 ensure(
-                    publication::dependent(probe.as_bytes(), s, id).is_err(),
+                    publication::dependent(probe.as_bytes(), s, id, &base).is_err(),
                     "accepted malformed dependent extension",
                 )?;
                 rejected.push(name);
@@ -90,12 +90,12 @@ pub fn run(root: &Path) -> Result<Value> {
             };
             layout["maximum"]["analysis_bytes"] = "60728".into();
             ensure(
-                publication::dependent(&serde_json::to_vec(&wrong)?, s, id).is_err(),
+                publication::dependent(&serde_json::to_vec(&wrong)?, s, id, &base).is_err(),
                 "dependent layout type",
             )?;
             let duplicate = text.replacen("{", "{\"results\":null,", 1);
             ensure(
-                publication::dependent(duplicate.as_bytes(), s, id).is_err(),
+                publication::dependent(duplicate.as_bytes(), s, id, &base).is_err(),
                 "duplicate authoritative results",
             )?;
             ingestion.insert(s,json!({"syntax_rejected":rejected,"duplicate_results":true,"invalid_size_type":true}));
@@ -121,7 +121,6 @@ pub fn run(root: &Path) -> Result<Value> {
         .iter()
         .map(|(k, p)| Ok((k.clone(), evidence::digest(p)?)))
         .collect::<Result<BTreeMap<_, _>>>()?;
-    grade(&fresh, &fresh, &originals, &originals)?;
     let mut verdict = BTreeMap::new();
     for (name, owner) in [
         ("coherent residual", "i1-stationary"),
