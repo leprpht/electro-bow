@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-28 · Review 8.4 authorizes private isolated Rust I1
+
+Closed R82-3 and R82-4 on `38077d1..9bff23e`, with executable source `bd7ba6d`. The prepared exact interval occupies one shared eight-aligned word. The proposed payload peaks at 60,944 analysis/control bytes and 717,392 total bytes. Both corrected readers reject the coherently rehashed null joined result at the required section and accept the valid optional null observations. Fresh focused checks passed and the matched complete Rust receipt `run-hrcN70` reinspected. R82-1, R82-2 and R82-5 remain closed. Private isolated production Rust I1 may proceed under the existing numerical, memory, heap, partition, denormal and timing exit criteria. Downstream gates retain their existing scope. [Independent review](REVIEW_08_4_I1_FINAL_CLOSURE.md)
+
 ## 2026-11-28 · Stage 08.4 submits the two remaining I1 corrections
 
 At `bd7ba6d` the prepared pending-expiry interval occupies one shared, eight-aligned u64. Exact preparation gives 5,760 ticks at 48 kHz, 23,040 at 192 kHz and 3,842 at the uneven boundary. The largest field map uses 60,944 analysis/control bytes and 717,392 total. Schema 3 ingestion grades all five corrected contract sections and their run-local stereo traces. Both CLI readers reject the coherently rehashed null joined section and accept the unchanged optional null measurements. The single Python-blocked frozen qualification passed 44 producers and 14 comparisons with zero unresolved artifacts. Independent Review 8.4 owns isolated Rust I1 authorization. [Handoff and evidence](STAGE_08_4_I1_FINAL_CLOSURE.md)

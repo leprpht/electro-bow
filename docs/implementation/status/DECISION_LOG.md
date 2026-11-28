@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-11-28 · Authorize private isolated production Rust I1
+
+Accept the prepared acquisition expiry owner and strict required contract ingestion. Close R82-3 and R82-4 and retain Review 8.3's closures of R82-1, R82-2 and R82-5. Proceed with private isolated Rust I1 under injected controls and retain Review 8.2 and 8.3's numerical equivalence, actual memory, zero heap activity, partition, denormal and real-time callback criteria. Baseline injected S4a retains its independent authorization. Controlled recordings, owner listening, final A2, live controller integration, supported S5 and release retain their separate gates. [Review 8.4 decision](REVIEW_08_4_I1_FINAL_CLOSURE.md#authorized-implementation-and-remaining-gates)
+
 ## 2026-11-28 · Submit prepared expiry and corrected evidence for Review 8.4
 
 Keep the exact acquisition interval immutable across resets and recompute it at prepare. At the schema 3 dependent boundary, derive required I1 results and trace identities from the registered offline fixtures and graders. Preserve null observations where the contract calls for them. Request authorization for private isolated Rust I1 upon independent acceptance of R82-3 and R82-4. Review 8.2's numerical and real-time exit criteria and Review 8.3's three closed findings retain their authority. [Decision request and receipts](STAGE_08_4_I1_FINAL_CLOSURE.md#independent-decision-requested)
