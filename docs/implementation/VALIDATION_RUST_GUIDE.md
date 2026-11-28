@@ -122,3 +122,19 @@ export ELECTROBOW_VALIDATION_OUT=build/stage-08-3/final
 ```
 
 The corrected transaction and historical C++ ABI adapter share the same frame interface. The actual emitter returns the binary64 pre-link sample, checked binary32 output and cache. Its grader drives the separate Rust bank and rectangular QR from carrier and acquisition schedules. The per-case files are little-endian binary64 rows in host-tick, left/right order. The receipt names the columns, including the exact widening of each converted f32. The packed fit and original V17 denominator retain their existing bounds. [Corrected candidate](../../tools/validation-rs/src/identity/candidate.rs) · [Emission grader](../../tools/validation-rs/src/identity/stereo/closure.rs) · [Field layout](../../tools/validation-rs/src/identity/layout/prepared.rs)
+
+## Stage 08.4 focused qualification
+
+Use the release executable from the current validation workspace. From the repository root, verify that `build/CMakeCache.txt` names this checkout and that `build/validation-migration/native-host/CMakeCache.txt` names this checkout's `tools/validation-rs/native` source and its actual build directory. Configure the native host for Release with the checkout's JUCE. On the macOS review host, run under the existing Python-denying process profile.
+
+```sh
+export ELECTROBOW_VALIDATION_OUT=build/stage-08-4/final
+v=tools/validation-rs/target/release/electrobow-validation
+profile=build/review-v1/no-python.sb
+sandbox-exec -f "$profile" "$v" qualification build/validation-migration/reference
+sandbox-exec -f "$profile" "$v" inspect qualification
+```
+
+The complete invocation includes the corrected contract, layout, clock/event, evidence, native and historical suites. The Rust publication integration test exercises both CLI boundaries on the coherently rehashed null report. Run it with `cargo test --release --locked --offline --manifest-path tools/validation-rs/Cargo.toml --test publication`.
+
+Inspection of corrected contract evidence uses the registered fixtures, independent bank/QR and emission graders, arithmetic probes and field-map builder. It needs the local Rust toolchain on PATH and temporary space for five stereo traces. Each process reuses its graded reference across reads, then checks the supplied five sections and the trace bytes in the inspected run. Schema 3 continues to bind the receipt, provenance, source inputs, child ownership and artifact inventory. [Required result inventory](I1_ACCEPTANCE_MATRIX.md#stage-084-prepared-storage-and-dependent-results) · [Stage handoff](status/STAGE_08_4_I1_FINAL_CLOSURE.md)

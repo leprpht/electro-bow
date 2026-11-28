@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-28 · Stage 08.4 submits the two remaining I1 corrections
+
+At `bd7ba6d` the prepared pending-expiry interval occupies one shared, eight-aligned u64. Exact preparation gives 5,760 ticks at 48 kHz, 23,040 at 192 kHz and 3,842 at the uneven boundary. The largest field map uses 60,944 analysis/control bytes and 717,392 total. Schema 3 ingestion grades all five corrected contract sections and their run-local stereo traces. Both CLI readers reject the coherently rehashed null joined section and accept the unchanged optional null measurements. The single Python-blocked frozen qualification passed 44 producers and 14 comparisons with zero unresolved artifacts. Independent Review 8.4 owns isolated Rust I1 authorization. [Handoff and evidence](STAGE_08_4_I1_FINAL_CLOSURE.md)
+
 ## 2026-11-28 · Review 8.3 closes three I1 findings and retains the implementation hold
 
 Reviewed `7de5fa4..c21a4f3`. The Rust producer emits the independently graded signed wet product and pre-link A4, rejects the coherent half-product, reaches exact neutral at tick 6119 in the original 48 kHz witness, and retires NaN, infinity and DBL_MAX at PHASE after both detection-tick commits. The late-neutral mutation rejects. All 108 stationary depth rows and 700 cells on each registered motion path passed. The nine historical unsafe outcomes retain their rejections.

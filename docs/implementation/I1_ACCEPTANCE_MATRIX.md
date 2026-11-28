@@ -77,3 +77,19 @@ Grade the complete exit against the joined physical commit clock, exact expired 
 | Equivalence | Continue the entire frozen comparison, including the historical misses and half-product. Independently grade the corrected permission and normalized wet at every stationary and moving tick. Preserve the frozen bank, physical and scheduled decision words. |
 
 The complete exit includes the standalone corrected contract, stationary and moving producers, registered joined-motion witness, compiled source mutations and frozen comparisons. [Qualification guide](VALIDATION_RUST_GUIDE.md) · [Review submission](status/STAGE_08_3_I1_CONTRACT_CLOSURE.md)
+
+## Stage 08.4 prepared storage and dependent results
+
+R82-3 requires a shared, immutable, eight-aligned `u64` acquisition expiry interval. Grade its field offset at each scanned rate, the exact counts 5,760 / 23,040 / 3,842 at 48,000 / 192,000 / 32,008.333333333336 Hz, and the existing pick-relative expiry and priority witnesses. Require a maximum of 60,944 analysis/control bytes and 717,392 total bytes immediately below 192 kHz. The ceilings remain 65,536 and 838,860 bytes. [Prepared layout](../../tools/validation-rs/src/identity/layout/prepared.rs)
+
+R82-4 requires all five sections from the corrected contract producer at every dependent read. The reader grades each complete section and the five run-local traces against a fresh fixture replay.
+
+| Required section | Required inventory and dispositions |
+|---|---|
+| `joined` object | The 20 ordered columns and five cases (ordinary, stored-max, stored-nan, stored-infinity, transport). Check lane, tick count, normalized error, 20-word witness and applicable detection commit with all physical words, four q values and depth. Bind each named stereo trace to the independently graded emission. Ordinary has null damaged lane and detection commit. |
+| `withdrawal` array | Ten registered rates. Check revocation, increments, first exact neutral, original q, four endpoint bit patterns, adjacent-step bound and interrupted runs. |
+| `packed` array | Steady, bend, vibrato, max-retune, degenerate, threshold-low and threshold-high. Check moment error, ordinary rank veto where applicable, or rate, ratio, fit and residual errors, 17 trial decisions and realized disposition. |
+| `arithmetic` object | Closure, signed gain, phase classification and all 18 registered fault cases. Check each site, detection tick, commit count, previous E and product, terminal zero tick and fresh epoch. |
+| `layout` object | Complete rate grid with exact expiry counts, maximum and field map, epoch and temporary-local layouts. Keep explicit nulls for unavailable measured stack and allocator overhead. |
+
+On a copied passed run, replace only `results.joined` with null and update the evidence digest in both receipt copies. Both public inspection and active I1 ingestion must reject at the required section. Require the unchanged positive control, missing/wrong-type/empty/incomplete section controls and a coherently rehashed altered trace. [Public reader](../../tools/validation-rs/src/publication.rs) · [Permanent controls](../../tools/validation-rs/tests/publication.rs)

@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-11-28 · Submit prepared expiry and corrected evidence for Review 8.4
+
+Keep the exact acquisition interval immutable across resets and recompute it at prepare. At the schema 3 dependent boundary, derive required I1 results and trace identities from the registered offline fixtures and graders. Preserve null observations where the contract calls for them. Request authorization for private isolated Rust I1 upon independent acceptance of R82-3 and R82-4. Review 8.2's numerical and real-time exit criteria and Review 8.3's three closed findings retain their authority. [Decision request and receipts](STAGE_08_4_I1_FINAL_CLOSURE.md#independent-decision-requested)
+
 ## 2026-11-28 · Accept corrected I1 delivery, withdrawal and phase ownership
 
 Close R82-1, R82-2 and R82-5 at the offline Rust boundary. Keep R82-3 and R82-4 open. Give the exact-ratio acquisition expiry interval an explicit prepared location and include it in the executable layout check. Require the existing strict Rust consumer to validate every required corrected I1 contract section and reject a coherently rehashed null joined result. Keep the optional allocation and stack evidence nullable. Review that one offline revision before authorizing isolated Rust I1.

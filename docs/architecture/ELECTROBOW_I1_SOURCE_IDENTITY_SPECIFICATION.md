@@ -415,19 +415,21 @@ An identity fault after O2 keeps that tick's physical and electrical commit evid
 
 ### Prepared stereo layout
 
-The Stage 08.3 arena replaces the earlier grouped estimates above. The 64-bit proposal uses 8-byte alignment for f64, u64 and the epoch, 4 for u32/i32/f32, and 1 for bool. The executable layout lists absolute offsets, counts, element types, alignment and lifetimes for every arena field. Inside each corrected epoch it queries the compiler for offsets and enclosing size. Each 984-byte block contains 21 Gram, 78 projection, 12 q/d quadratic, four y², one M5², three paired quadratic, one paired realized, one pre-slew and two qy/dy words in that order. The two blocks start at epoch offsets 0 and 984. Current and retired ownership swaps at the close. [Arena layout](../../tools/validation-rs/src/identity/layout/prepared.rs) · [Epoch layout](../../tools/validation-rs/src/identity/candidate.rs)
+The Stage 08.4 arena replaces the earlier grouped estimates above. The 64-bit proposal uses 8-byte alignment for f64, u64 and the epoch, 4 for u32/i32/f32, and 1 for bool. The executable layout lists absolute offsets, counts, element types, alignment and lifetimes for every arena field. Inside each corrected epoch it queries the compiler for offsets and enclosing size. Each 984-byte block contains 21 Gram, 78 projection, 12 q/d quadratic, four y², one M5², three paired quadratic, one paired realized, one pre-slew and two qy/dy words in that order. The two blocks start at epoch offsets 0 and 984. Current and retired ownership swaps at the close. [Arena layout](../../tools/validation-rs/src/identity/layout/prepared.rs) · [Epoch layout](../../tools/validation-rs/src/identity/candidate.rs)
+
+Both lanes read one immutable shared `acquisition_expiry_ticks` word. Prepare initializes this eight-byte, eight-aligned `u64` from the exact binary64 ratio a/b as ceil(3a/(25b)). It immediately follows `ramp_ticks`. Its byte offset is eight times the sum of the two FIR half lengths and 22 preceding scalar words (six O2 coefficients, eight floating-point controls and eight integer parameters). At the maximum it occupies [4,544, 4,552). A pick or change supplies the lane's pending anchor. After gesture handling and before confirmation, expire pending work when elapsed host ticks reach the shared interval. A confirmed token uses its own inclusive through-tick. Reset preserves the prepared word while clearing acquisition authority. Reprepare initializes it for the new rate. The exact counts at 48,000, 192,000 and 32,008.333333333336 Hz are 5,760, 23,040 and 3,842 ticks respectively. [Chronological clock](../../tools/validation-rs/src/identity/clock.rs) · [Executable placement and rate scan](../../tools/validation-rs/src/identity/layout/prepared.rs)
 
 At the maximum immediately below 192 kHz the offsets are as follows.
 
 | Byte interval, end exclusive | Owner and lifetime |
 |---|---|
-| 0–4,672 | Shared A1/I1 FIR halves (369 and 177 doubles), O2 coefficients in c,b0,b1,b2,a1,a2 order, rates and transport/control state. |
-| 4,672–32,432 and 32,432–60,192 | Left and right lane. Each owns its HP and decimated rings, A1 powers and eleven signed/indexed peak buckets, the seven-hop A3 level history and mute latch, both lag arrays, all source tags, running job, separate completed, published and held vectors, receipt, event frame, four O2 histories, corrected epoch and fault/cache state. |
-| 60,192–60,936 | Exclusive prepared work arrays. The 21-word factor, basis, trial, path vectors and feature-finalization temporaries are reusable across serial lane calls. |
-| 60,936–192,008 | Four 4,096-word binary64 physical rings. |
-| 192,008–650,760 | Eight 8,192-frame binary32 band slices and six raw/pre-swell slices. |
-| 650,760–716,296 | Two 8,192-frame host wet slices. |
-| 716,296–717,384 | Two guide descriptors (272 bytes each), stream/host slice offsets and lengths, split, attack and output state. |
+| 0–4,680 | Shared A1/I1 FIR halves (369 and 177 doubles), O2 coefficients in c,b0,b1,b2,a1,a2 order, rates and transport/control state. |
+| 4,680–32,440 and 32,440–60,200 | Left and right lane. Each owns its HP and decimated rings, A1 powers and eleven signed/indexed peak buckets, the seven-hop A3 level history and mute latch, both lag arrays, all source tags, running job, separate completed, published and held vectors, receipt, event frame, four O2 histories, corrected epoch and fault/cache state. |
+| 60,200–60,944 | Exclusive prepared work arrays. The 21-word factor, basis, trial, path vectors and feature-finalization temporaries are reusable across serial lane calls. |
+| 60,944–192,016 | Four 4,096-word binary64 physical rings. |
+| 192,016–650,768 | Eight 8,192-frame binary32 band slices and six raw/pre-swell slices. |
+| 650,768–716,304 | Two 8,192-frame host wet slices. |
+| 716,304–717,392 | Two guide descriptors (272 bytes each), stream/host slice offsets and lengths, split, attack and output state. |
 
 One causal HP sample ring serves both symmetric FIRs, each with its own decimation cursor. Each lane retains 24 literal nine-word support entries as columns. Tick, generation, serial, flags, Hz, quality, amplitude, previous floor and movement are recoverable without interpolation or reconstruction. The tag and epoch range/deadline of the receipt occupy five integer and nine floating-point words. A grant borrows the incoming controller frame until its validated receipt is stored. Completed, published and held slots have separate 12-word payloads and owner/snapshot tags. Invalidating a slot retires its authority without clearing an unrelated owner. Each O2 history stores previous velocity, blocked velocity and two filter delays. A stream-relative arena base plus the prepared rate determines analysis slice locations.
 
