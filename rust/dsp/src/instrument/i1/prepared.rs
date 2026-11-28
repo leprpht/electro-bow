@@ -26,9 +26,32 @@ impl Fir {
     pub fn apply(&self, history: &History) -> f64 {
         let mid = self.half.len() - 1;
         let mut sum = 0.;
-        for (i, &c) in self.half[..mid].iter().enumerate() {
-            sum += c * (history.back(i) + history.back(2 * mid - i));
+        if history.valid > 2 * mid {
+            // Split only at ring wraps. Both operands then advance through
+            // contiguous slices, in the same outside-in summation order.
+            let n = history.samples.len();
+            let newest_end = if history.next == 0 { n } else { history.next };
+            let oldest = (newest_end + n - (2 * mid + 1)) % n;
+            let mut hi = newest_end;
+            let mut lo = oldest;
+            let mut coeff = &self.half[..mid];
+            while !coeff.is_empty() {
+                let len = hi.min(n - lo).min(coeff.len());
+                let newer = history.samples[hi - len..hi].iter().rev();
+                let older = &history.samples[lo..lo + len];
+                for ((&a, &b), &c) in newer.zip(older).zip(&coeff[..len]) {
+                    sum += c * (a + b);
+                }
+                coeff = &coeff[len..];
+                hi = if hi == len { n } else { hi - len };
+                lo = if lo + len == n { 0 } else { lo + len };
+            }
+        } else {
+            for (i, &c) in self.half[..mid].iter().enumerate() {
+                sum += c * (history.back(i) + history.back(2 * mid - i));
+            }
         }
+
         sum + self.half[mid] * history.back(mid)
     }
     pub fn bytes(&self) -> usize {
@@ -115,6 +138,16 @@ impl History {
             self.next = 0;
         }
         self.valid = (self.valid + 1).min(self.samples.len());
+    }
+    // The first contiguous group of valid lags starting at 'lag', in
+    // reverse chronological storage order. The caller has checked coverage.
+    pub(super) fn descending(&self, lag: usize, limit: usize) -> &[f64] {
+        let end = if self.next > lag {
+            self.next - lag
+        } else {
+            self.samples.len() - (lag - self.next)
+        };
+        &self.samples[end - limit.min(end)..end]
     }
     pub fn back(&self, lag: usize) -> f64 {
         if lag >= self.valid {

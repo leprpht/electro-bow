@@ -1,0 +1,22 @@
+{
+  "ATTRIBUTION.md": "8bbb6b04f08682529f091065fbc381a1396ece780e38a5d7b20c2bd612032817",
+  "engineering/bend.wav": "22ee5722fdc731cc7dd8b9ce8f4b022831602446c91be507ff9cd9c2a904a98c",
+  "engineering/neutral-vibrato.wav": "961c483a940b62601feb007b0dceaf1a25134d8a31fe35c195c3f051c1b27821",
+  "engineering/steady.wav": "e76f5e528a109f7fb1bf65ec2872a726fe924e26ea31745e5dbfb601b8d6a07f",
+  "engineering/techs-P1-60-DI.wav": "520e30eb3decee06fc6a2ab94646f9194f0d981a75575f9b20897da87ec4c7f0",
+  "engineering/techs-P1-60-held.wav": "f6a89c23979c9de859ab444eece88aea2508e38fe0463debe680730bd97f5684",
+  "engineering/techs-P2-60-DI.wav": "272fcee25fb04d08438e358e2039af666d30d33330bc13b7f5b2350e4ca97260",
+  "engineering/techs-P2-60-held.wav": "19549cddd74c47091e4bd0429854d60514ccd04b1ddaa459a80a2beab04a4719",
+  "engineering/veto.wav": "6079b224d669a6b172f3f8f2030b27465d82f569532b57ba9d61ebf3c14ff9c3",
+  "engineering/vibrato.wav": "20c837807381f29f01f82c02454be3e72b3c664b4bd7ae25f1dc3b737a8ae884",
+  "gains.json": "368bd15db38002cb7db289f3aa6efb0a27176cfbd8f57a3e72d00a7068b5a16b",
+  "matched/bend.wav": "6e5235859e48c38679617482013833e10e4b967743aafb9c56fef560b54ac116",
+  "matched/neutral-vibrato.wav": "93eded2f476bd93706387181d55aaf082d9428b398ae7f79efaf84ac8c76d712",
+  "matched/steady.wav": "e661f610ba1be4ad6b927c43e954b0ca2dc7c2ae8d8d895ffc07a9d279d17a63",
+  "matched/techs-P1-60-DI.wav": "842d9691070cce834646d6f604f8b6c4f4480c5820c1f1d2df8a9e829f858235",
+  "matched/techs-P1-60-held.wav": "5c19d39ae99dc4620b438ed922900589ab8bbebbcceed33c8c1206229034182d",
+  "matched/techs-P2-60-DI.wav": "32826c81c6af1d8505474374ad59469bcfeef56fdc911dc4275a0b3c10b9c9e7",
+  "matched/techs-P2-60-held.wav": "fa6207af10f89bd81c5b1f6f7c0ca5fb8372b187ea3b88d1943c557abee19069",
+  "matched/veto.wav": "e629a41c43391e55fdbad50614c8f7d6652faea8fdc9bdada9aa26ec8532190d",
+  "matched/vibrato.wav": "e5900c8d7e9add385c629c763d20e044455bee43386873a5cefff32fc01064e0"
+}

@@ -227,6 +227,10 @@ impl Epoch {
             .flatten()
             .any(|z| z.re.is_subnormal() || z.im.is_subnormal())
     }
+    #[cfg(feature = "i1-replay")]
+    pub fn timing_position(&self) -> (u32, i32) {
+        (self.count, self.trial)
+    }
     pub fn stats(&self, retired: bool) -> Words {
         self.blocks[self.current ^ usize::from(retired)]
     }
@@ -402,29 +406,47 @@ impl Epoch {
             self.second[3][0] = self.first[3][0];
         }
         let mut d = [0.; 4];
-        for j in 0..4 {
+        // Keep the bank recurrences independent and the output reduction in
+        // ascending harmonic order. A nonfinite partial sum remains nonfinite.
+        let gains: [f64; 12] = std::array::from_fn(|k| {
+            let c = if probe == 2 && k == 0 {
+                f64::NAN
+            } else {
+                frame.coefficients[k]
+            };
+            c * self.taper[k] * 2.
+        });
+        let inject = 1. - self.radius;
+        for (j, sum) in d.iter_mut().enumerate() {
+            let x = inject * frame.q[j];
             for k in 0..12 {
-                let rotated = self.poles[k].rotate(self.first[j][k]);
-                let z = Complex::new(rotated.re + (1. - self.radius) * frame.q[j], rotated.im);
-                let rotated = self.poles[k].rotate(self.second[j][k]);
-                let zz = Complex::new(
-                    rotated.re + (1. - self.radius) * z.re,
-                    rotated.im + (1. - self.radius) * z.im,
-                );
-                if !z.is_finite() || !zz.is_finite() {
-                    return Err(3);
-                }
+                let z = self.poles[k].rotate(self.first[j][k]);
+                let z = Complex::new(z.re + x, z.im);
+                let zz = self.poles[k].rotate(self.second[j][k]);
                 self.first[j][k] = z;
-                self.second[j][k] = zz;
-                let coeff = finite(
-                    if probe == 2 && k == 0 {
-                        f64::NAN
-                    } else {
-                        frame.coefficients[k]
-                    },
-                    2,
-                )?;
-                d[j] = finite(d[j] + coeff * self.taper[k] * 2. * zz.re, 3)?;
+                self.second[j][k] = Complex::new(zz.re + inject * z.re, zz.im + inject * z.im);
+            }
+            for (g, z) in gains.iter().zip(&self.second[j]) {
+                *sum += g * z.re;
+            }
+            if !sum.is_finite()
+                || !self.first[j]
+                    .iter()
+                    .chain(&self.second[j])
+                    .all(|z| z.is_finite())
+            {
+                // Recover the original first fault in harmonic order on the
+                // detection tick, before this private bank can emit or commit.
+                let mut partial = 0.;
+                for (k, g) in gains.iter().enumerate() {
+                    if !self.first[j][k].is_finite() || !self.second[j][k].is_finite() {
+                        return Err(3);
+                    }
+                    if probe == 2 && k == 0 || !frame.coefficients[k].is_finite() {
+                        return Err(2);
+                    }
+                    partial = finite(partial + g * self.second[j][k].re, 3)?;
+                }
             }
         }
         let b = self.basis(f, probe)?;

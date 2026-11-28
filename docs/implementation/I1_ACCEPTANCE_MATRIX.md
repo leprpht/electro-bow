@@ -97,3 +97,13 @@ On a copied passed run, replace only `results.joined` with null and update the e
 ## Stage 09 production implementation
 
 The isolated Rust replay compares the actual guide commit, O2 returns, bank, packed moments, trials, capture support, signed product, binary64 A4, converted sample and fault cache with the existing authorities. The production exit requires successful numerical, resource, mutation, audio, historical and real-time children of the same run. Review 9 retains the exact-word failure beginning at tick 4383, 158,500 observed callback misses and the two B=17 moving p99.9 failures. All 108 stationary rows, both sets of 700 moving cells and the complete frozen qualification passed. [Measured submission](status/STAGE_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)
+
+## Stage 09.1 private production remediation
+
+| Boundary | Required measurement |
+|---|---|
+| Capture and bank | Compare the stamped publication, held owner, snapshot, all dB words and linear targets against independently accumulated chronological moments. Keep the full-window feature/wet tolerance and independent bank/QR gates. |
+| Delivery | Five 18,500-tick stereo fixtures require exact chronological signed wet, P, A4, f32 and preceding-cache words, including retirement, fade, reset and reacquisition. Retain the full-window diagnostics at ticks 2639 and 4383. |
+| Reset | Left 100 survives as the source serial floor across reset. Reject 1, duplicate 100 and a stale-generation 101. Accept current-generation 101. Right 7→8 proceeds independently. |
+| Callback and stress | Shared producer and schema 3 inspection rules reconstruct nearest-rank quantiles and exact means from nanosecond frequencies. Reconcile host ticks, callbacks, sample counts, elapsed time, stress event counts and every missed deadline. Keep unresolved misses open. Run six short representative cells before the 420 × 60 s matrix and ten-minute stress exit. |
+| Defective behavior | Retain the twelve established compiled controls and add reassociated projection moment and reset-cleared serial. The strict dependent timing reader must reject failed percentile, mean, histogram, record inventory, attribution and stress event substitutions. |

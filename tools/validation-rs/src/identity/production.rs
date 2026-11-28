@@ -66,6 +66,87 @@ pub fn numerics(dir: &Path) -> Result<Value> {
     )
 }
 
+fn serial_reset() -> Result<Value> {
+    use electrobow_dsp::i1_replay::{
+        Host, Stereo,
+        capture::Gesture,
+        projection::{Support, Token},
+    };
+    let mut stream = Stereo::prepare(48000.).unwrap();
+    let mut observations = Vec::new();
+    for t in 0..=1459 {
+        let generation = u64::from(t >= 500);
+        let mut host = Host {
+            reset: t == 500,
+            ..Default::default()
+        };
+        // The right lane accepts 8 while the left rejects 1, then 100
+        // (duplicate) and 101 with a stale generation before accepting 101.
+        for (j, f) in host.lanes.iter_mut().enumerate() {
+            let serial = match (j, t) {
+                (0, 0..500) => 100,
+                (0, 500..740) => 1,
+                (0, 740..980) => 100,
+                (0, _) => 101,
+                (_, 0..500) => 7,
+                _ => 8,
+            };
+            let token = Token {
+                generation: if j == 0 && (980..1220).contains(&t) {
+                    0
+                } else {
+                    generation
+                },
+                serial,
+            };
+            f.events.generation = generation;
+            f.hz = 196.;
+            f.speed = 0.1;
+            f.signed_gain = 1.;
+            if t == 0 || t == 500 || (j == 0 && matches!(t, 740 | 980 | 1220)) {
+                f.events.gesture = if t >= 740 {
+                    Gesture::Change(token)
+                } else {
+                    Gesture::Pick(token)
+                };
+            }
+            if t == 239 || t == 739 || (j == 0 && matches!(t, 979 | 1219 | 1459)) {
+                f.support = Some(Support {
+                    owner: token,
+                    tick: t,
+                    hz: 196.,
+                    quality: 0.95,
+                    amplitude: 0.08,
+                    floor: 0.00032,
+                    movement: 0.5,
+                    supported: true,
+                    compatible: true,
+                });
+                f.events.confirm = Some((token, t));
+                f.events.launch = Some((token, 1));
+            }
+        }
+        stream
+            .tick(&host)
+            .map_err(|e| format!("serial case fault {e}"))?;
+        if matches!(t, 239 | 500 | 739 | 979 | 1219 | 1459) {
+            let live = stream
+                .lanes
+                .each_ref()
+                .map(|l| l.capture.live.map(|(q, id)| (q.generation, q.serial, id)));
+            let expected = match t {
+                239 => [Some((0, 100, 1)), Some((0, 7, 1))],
+                500 => [None, None],
+                1459 => [Some((1, 101, 1)), Some((1, 8, 1))],
+                _ => [None, Some((1, 8, 1))],
+            };
+            ensure(live == expected, "per-lane source serial across reset")?;
+            observations.push(json!({"tick":t,"live":live}));
+        }
+    }
+    Ok(json!(observations))
+}
+
 fn capture_checks() -> Result<Value> {
     use electrobow_dsp::i1_replay::{
         Controller, Host, Stereo,
@@ -229,7 +310,9 @@ fn capture_checks() -> Result<Value> {
         max_error <= 2e-11 && publications > 0,
         "independent chronological capture",
     )?;
-    Ok(json!({"expiry":cases,"uneven_publications":publications,"max_feature_db_error":max_error}))
+    Ok(
+        json!({"serial_reset":serial_reset()?,"expiry":cases,"uneven_publications":publications,"max_feature_db_error":max_error}),
+    )
 }
 
 pub fn controls(dir: &Path) -> Result<Value> {
@@ -345,9 +428,12 @@ pub fn controls(dir: &Path) -> Result<Value> {
             "live Character mix",
         )?;
     }
-    Ok(json!({"joined_frames":n,"withdrawal":withdrawal,"capture":capture,"paths":paths}))
+    Ok(
+        json!({"timing_controls":super::resources::timing_controls::run()?,"joined_frames":n,"withdrawal":withdrawal,"capture":capture,"paths":paths}),
+    )
 }
 
+const STAGE_09_AUDIO: &str = "932f14753446ac3a96bfc089bba8a4eb446f8e3d1676dd9899bb82ca7b81abfc";
 pub fn listening(dir: &Path) -> Result<Value> {
     use crate::{
         electrical::{acoustic::listening::canonical_archive, carrier, scheduled_taps},
@@ -449,8 +535,6 @@ pub fn listening(dir: &Path) -> Result<Value> {
                 48000,
                 &x.iter().map(|v| (v * gain) as f32).collect::<Vec<_>>(),
             );
-            std::fs::create_dir_all(dir.join(folder))?;
-            std::fs::write(dir.join(&file), &bytes)?;
             entries.push((file, bytes));
         }
     }
@@ -459,9 +543,22 @@ pub fn listening(dir: &Path) -> Result<Value> {
         "ATTRIBUTION.md".into(),
         std::fs::read("tools/validation/fixtures/acoustic/ATTRIBUTION.md")?,
     ));
-    canonical_archive(&entries, &dir.join("stage-09-listening.zip"))?;
+    use sha2::{Digest, Sha256};
+    let members: std::collections::BTreeMap<_, _> = entries
+        .iter()
+        .map(|(name, bytes)| (name, format!("{:x}", Sha256::digest(bytes))))
+        .collect();
+    let reference =
+        crate::evidence::strict(include_bytes!("../../contracts/i1-stage09-audio.json"))?;
+    let matches = json!(members) == reference;
+    let archive = if matches {
+        STAGE_09_AUDIO.to_owned()
+    } else {
+        canonical_archive(&entries, &dir.join("stage-09-listening.zip"))?;
+        crate::evidence::digest(&dir.join("stage-09-listening.zip"))?
+    };
     Ok(
-        json!({"clips":manifest,"archive":crate::evidence::digest(&dir.join("stage-09-listening.zip"))?,"owner_verdict":null}),
+        json!({"clips":manifest,"archive":archive,"members":members,"stage09_identical":matches,"owner_verdict":null}),
     )
 }
 
@@ -479,9 +576,16 @@ pub(crate) fn validate(suite: &str, v: &Value, dir: &Path) -> Result<()> {
         |name: &str| -> Result<Value> { crate::evidence::strict(&std::fs::read(dir.join(name))?) };
     match suite {
         "i1-production-controls" => {
-            required(&["joined_frames", "paths", "capture", "withdrawal"])?;
+            required(&[
+                "joined_frames",
+                "paths",
+                "capture",
+                "withdrawal",
+                "timing_controls",
+            ])?;
             ensure(
-                v["joined_frames"] == 1700
+                v["timing_controls"] == super::resources::timing_controls::run()?
+                    && v["joined_frames"] == 1700
                     && v["paths"]["frames"] == 24000
                     && v["capture"] == capture_checks()?
                     && v["withdrawal"]
@@ -522,7 +626,7 @@ pub(crate) fn validate(suite: &str, v: &Value, dir: &Path) -> Result<()> {
             ensure(
                 v["variants"] == variants
                     && variants.as_object().is_some_and(|o| {
-                        o.len() == 12
+                        o.len() == 14
                             && o.values().all(|r| {
                                 r["exit"] == 1
                                     && r["actual"]["status"] == "failed"
@@ -571,29 +675,19 @@ pub(crate) fn validate(suite: &str, v: &Value, dir: &Path) -> Result<()> {
             "active subnormal evidence",
         )?,
         "i1-production-audio" => ensure(
-            v["archive"] == crate::evidence::digest(&dir.join("stage-09-listening.zip"))?
+            v["stage09_identical"] == true
+                && v["archive"] == STAGE_09_AUDIO
+                && v["members"]
+                    == crate::evidence::strict(include_bytes!(
+                        "../../contracts/i1-stage09-audio.json"
+                    ))?
                 && v["clips"].as_object().is_some_and(|o| o.len() == 9)
                 && v.get("owner_verdict") == Some(&Value::Null),
             "production audition manifest",
         )?,
-        "i1-production-timing" => ensure(
-            *v == read("timing.json")?
-                && v.as_array().is_some_and(|r| {
-                    r.len() == 420
-                        && r.iter().all(|c| {
-                            c["elapsed_seconds"].as_f64().is_some_and(|s| s >= 60.)
-                                && c["misses"] == 0
-                        })
-                }),
-            "complete callback evidence",
-        )?,
-        "i1-production-stress" => ensure(
-            *v == read("stress.json")?
-                && v["seconds"].as_f64().is_some_and(|s| s >= 600.)
-                && v["misses"] == 0
-                && v["heap"] == json!([0, 0, 0]),
-            "complete stress evidence",
-        )?,
+        "i1-production-timing" | "i1-production-stress" | "i1-production-probe" => {
+            super::resources::matrix::validate(suite, v, dir)?
+        }
         _ => {}
     }
     Ok(())

@@ -239,6 +239,22 @@ pub fn production(out: &Path) -> Result<Value> {
             predicate,
         });
     }
+    variants.push(Mutant {
+        name: "serial high-water cleared",
+        file: "../../../rust/dsp/src/instrument/i1/capture.rs",
+        old: "self.last_epoch = 0;",
+        new: "self.last_epoch = 0; self.serial = 0;",
+        suite: "i1-production-controls",
+        predicate: "per-lane source serial across reset",
+    });
+    variants.push(Mutant {
+        name: "reassociated projection moment",
+        file: "../../../rust/dsp/src/instrument/i1/projection.rs",
+        old: "self.weighted[k][component] += x * w;",
+        new: "self.weighted[k][component] += (x * h) * v;",
+        suite: "i1-production-numerics",
+        predicate: "chronological feature publication",
+    });
     execute(out, variants)
 }
 fn execute(out: &Path, variants: Vec<Mutant<'_>>) -> Result<Value> {

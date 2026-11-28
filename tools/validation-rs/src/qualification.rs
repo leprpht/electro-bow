@@ -319,6 +319,7 @@ const PRODUCTION: &[&str] = &[
     "i1-production-audio",
     "i1-production-mutants",
     "qualification",
+    "i1-production-probe",
     "i1-production-timing",
     "i1-production-stress",
 ];
@@ -331,6 +332,16 @@ pub fn production(dir: &Path, reference: &Path) -> Result<Value> {
     let mut rows = BTreeMap::new();
     let mut failed = Vec::new();
     for &suite in PRODUCTION {
+        if matches!(suite, "i1-production-timing" | "i1-production-stress")
+            && failed.iter().any(|name| *name != "i1-production-timing")
+        {
+            rows.insert(
+                suite,
+                json!({"status":"deferred","reason":"prerequisite qualification failed"}),
+            );
+            evidence::atomic(&dir.join("inventory.json"), &json!(rows))?;
+            continue;
+        }
         let mut cmd = Command::new(&exe);
         cmd.arg(suite).env("ELECTROBOW_VALIDATION_OUT", &root);
         if suite == "qualification" {

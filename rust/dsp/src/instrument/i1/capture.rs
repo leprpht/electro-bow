@@ -58,10 +58,30 @@ impl Analysis {
         self.ring.push(x);
         let w = self.difference.len() - 2;
         let tail = self.ring.back(w);
-        for k in 1..self.difference.len() {
-            let newest = x - self.ring.back(k);
-            let oldest = tail - self.ring.back(w + k);
-            self.difference[k] += newest * newest - oldest * oldest;
+        if self.ring.valid >= 2 * w + 2 {
+            let mut k = 1;
+            while k < self.difference.len() {
+                let remaining = self.difference.len() - k;
+                let recent = self.ring.descending(k, remaining);
+                let expired = self.ring.descending(w + k, remaining);
+                let n = recent.len().min(expired.len());
+                for ((d, a), b) in self.difference[k..k + n]
+                    .iter_mut()
+                    .zip(recent.iter().rev())
+                    .zip(expired.iter().rev())
+                {
+                    let newest = x - a;
+                    let oldest = tail - b;
+                    *d += newest * newest - oldest * oldest;
+                }
+                k += n;
+            }
+        } else {
+            for k in 1..self.difference.len() {
+                let newest = x - self.ring.back(k);
+                let oldest = tail - self.ring.back(w + k);
+                self.difference[k] += newest * newest - oldest * oldest;
+            }
         }
         if !hop {
             return;
@@ -98,6 +118,7 @@ pub struct Capture {
     owner: Option<Token>,
     anchor: u64,
     through: u64,
+    // The accepted source serial is monotone for the prepared lane lifetime.
     serial: u64,
     pub live: Option<(Token, u64)>,
     last_epoch: u64,
@@ -150,7 +171,6 @@ impl Capture {
         self.prev = 0.;
         self.blocked = 0.;
         self.last_epoch = 0;
-        self.serial = 0;
     }
     pub fn retire(&mut self) {
         self.clear_acquisition();

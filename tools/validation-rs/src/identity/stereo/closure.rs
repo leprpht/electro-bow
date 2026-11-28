@@ -382,8 +382,14 @@ pub(in crate::identity) fn production_joined(out: &Path) -> Result<Value> {
     let detection = 9820;
     let ordinary = stereo_clock::schedule(None)?;
     let injured = stereo_clock::schedule(Some(detection))?;
-    let nominal = normalized(&ordinary, &paths)?;
-    let interrupted = normalized(&injured, &paths)?;
+    let full = [
+        normalized(&ordinary, &paths)?,
+        normalized(&injured, &paths)?,
+    ];
+    let (chron, features) = stereo_clock::reconstruct(None, true)?;
+    let (chron_cut, features_cut) = stereo_clock::reconstruct(Some(detection), true)?;
+    let nominal = normalized(&chron, &paths)?;
+    let interrupted = normalized(&chron_cut, &paths)?;
     let mut results = Vec::new();
     for (label, damaged, poison, reset) in [
         ("ordinary", None, 0., None),
@@ -394,6 +400,8 @@ pub(in crate::identity) fn production_joined(out: &Path) -> Result<Value> {
     ] {
         let mut stereo = Stereo::prepare(RATE).ok_or("production prepare")?;
         let mut preceding = [[0.; 2]; 2];
+        let mut full_preceding = [[0.; 2]; 2];
+        let mut full_counts = [0u64; 4];
         let mut worst = 0f64;
         let mut commits = [0; 2];
         let mut mismatches = [0u64; 4];
@@ -423,13 +431,14 @@ pub(in crate::identity) fn production_joined(out: &Path) -> Result<Value> {
             for (j, dest) in host.lanes.iter_mut().enumerate() {
                 let token = Token {
                     generation,
-                    serial: if t < 9479 {
-                        1
-                    } else if t < 15000 {
-                        2
-                    } else {
-                        3
-                    },
+                    serial: 3 * generation
+                        + if t < 9479 {
+                            1
+                        } else if t < 15000 {
+                            2
+                        } else {
+                            3
+                        },
                 };
                 let mut e = Events {
                     generation,
@@ -502,6 +511,43 @@ pub(in crate::identity) fn production_joined(out: &Path) -> Result<Value> {
                 let lane = &stereo.lanes[j];
                 let affected = damaged == Some(j) && origin == 0;
                 let wet = if affected { interrupted[t] } else { nominal[t] };
+                let f = if affected {
+                    &features_cut[t]
+                } else {
+                    &features[t]
+                };
+                let observed = |slot: Option<electrobow_dsp::i1_replay::projection::Feature>| {
+                    slot.map(|v| {
+                        (
+                            v.owner.generation,
+                            v.owner.serial,
+                            v.snapshot,
+                            v.db.map(f64::to_bits),
+                        )
+                    })
+                };
+                let expected_feature = |slot: Option<(u32, usize, [f64; 12])>| {
+                    slot.map(|(s, t, db)| {
+                        (
+                            generation,
+                            3 * generation + u64::from(s),
+                            (origin + t) as u64,
+                            db.map(f64::to_bits),
+                        )
+                    })
+                };
+                ensure(
+                    observed(lane.capture.published) == expected_feature(f.published)
+                        && observed(lane.capture.held) == expected_feature(f.held),
+                    "chronological feature publication",
+                )?;
+                let exact_target = f.held.map_or([0.; 12], |(_, _, db)| {
+                    db.map(|v| (std::f64::consts::LN_10 * v / 20.).exp_m1())
+                });
+                ensure(
+                    exact_target.map(f64::to_bits) == lane.capture.target.map(f64::to_bits),
+                    "chronological held target",
+                )?;
                 let fade = affected && (detection..detection + 240).contains(&t);
                 let live = wet.is_some() && !fade;
                 commits[j] += u64::from(live || (affected && t == detection));
@@ -566,7 +612,15 @@ pub(in crate::identity) fn production_joined(out: &Path) -> Result<Value> {
                 }
                 let expected = if live {
                     let w = wet.unwrap();
-                    worst = worst.max((value.normalized - w).abs());
+                    let math_wet =
+                        full[usize::from(affected)][t].ok_or("full-window wet missing")?;
+                    worst = worst.max((value.normalized - math_wet).abs());
+                    check(worst <= 2e-11, "full-window normalized wet")?;
+                    check(
+                        value.normalized.to_bits() == w.to_bits()
+                            && value.signed.to_bits() == (gain(j, t) * w).to_bits(),
+                        "chronological normalized and signed wet",
+                    )?;
                     check(
                         (value.normalized - w).abs() <= 2e-11,
                         "independent normalized wet",
@@ -617,10 +671,51 @@ pub(in crate::identity) fn production_joined(out: &Path) -> Result<Value> {
         "expected_wet":wet,"actual_wet":value.normalized,"expected_mix":mix,"actual_mix":value.mix,"matches":equal}),
                     );
                 }
+                let math_pair = if live {
+                    [
+                        envelope(t),
+                        envelope(t) * (gain(j, t) * full[usize::from(affected)][t].unwrap()),
+                    ]
+                } else if fade {
+                    full_preceding[j].map(|x| (239 - (t - detection)) as f64 / 240. * x)
+                } else {
+                    [0.; 2]
+                };
+                let math_mix = (1. - host.character * math_pair[0]) * host.direct[j]
+                    + host.character * math_pair[1];
+                if !fade {
+                    full_preceding[j] = math_pair;
+                } else if t == detection + 239 {
+                    full_preceding[j] = [0.; 2];
+                }
+                for (count, equal) in full_counts.iter_mut().zip([
+                    value.product.to_bits() == math_pair[1].to_bits(),
+                    value.mix.to_bits() == math_mix.to_bits(),
+                    value.sample.to_bits() == (math_mix as f32).to_bits(),
+                    lane.cache.map(f64::to_bits) == full_preceding[j].map(f64::to_bits),
+                ]) {
+                    *count += u64::from(!equal);
+                }
+                if j == 0 && host_tick == 4383 {
+                    check(
+                        value.product.to_bits() == 0x3f70a9cecf9980ec
+                            && math_mix.to_bits() == 0x3f70a9cecf9980e8,
+                        "tick 4383 word witness",
+                    )?;
+                }
                 samples.update(value.sample.to_le_bytes());
             }
         }
-        results.push(json!({"case":label,"ticks":N,"commits":commits,"max_wet_error":worst,"mismatches_product_mix_f32_cache":mismatches,"first_divergence":first,"first_feature_difference":first_feature,"emitted_sha256":format!("{:x}",samples.finalize())}));
+        ensure(
+            first_feature.as_ref().is_some_and(|f| {
+                f["tick"] == 2639
+                    && f["actual"] == -0.024175191640555926
+                    && f["expected"] == -0.024175191640555482
+            }),
+            "tick 2639 projection witness",
+        )?;
+        ensure(full_counts[2] == 0, "full-window binary32 regression")?;
+        results.push(json!({"case":label,"ticks":N,"commits":commits,"full_window_product_mix_f32_cache":full_counts,"max_wet_error":worst,"mismatches_product_mix_f32_cache":mismatches,"first_divergence":first,"first_feature_difference":first_feature,"emitted_sha256":format!("{:x}",samples.finalize())}));
     }
     crate::evidence::atomic(&out.join("joined.json"), &json!(results))?;
     ensure(

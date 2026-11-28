@@ -11,7 +11,7 @@ use std::{
     cell::Cell,
     hint::black_box,
     path::Path,
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 #[cfg(unix)]
@@ -71,7 +71,7 @@ fn frame(t: u64, origin: u64, generation: u64, fs: f64, hop: u64) -> Host {
     let signal = (std::f64::consts::TAU * 196. * age as f64 / fs).cos();
     let owner = Token {
         generation,
-        serial: 1,
+        serial: 2 * generation + 1,
     };
     let mut f = Controller {
         hz: 196.,
@@ -280,7 +280,10 @@ fn cpu() -> Option<usize> {
     None
 }
 
-mod matrix;
+mod collisions;
+mod distribution;
+pub(super) mod matrix;
+pub(super) mod timing_controls;
 pub fn timing(dir: &Path) -> Result<Value> {
     matrix::run(dir)
 }
@@ -297,6 +300,14 @@ pub fn denormal(dir: &Path) -> Result<Value> {
     };
     #[cfg(not(target_arch = "aarch64"))]
     let fpcr: Option<u64> = None;
+    let mut idle = Stereo::prepare(48000.).unwrap();
+    ensure(
+        idle.tick(&Host::default())
+            .map_err(|e| format!("idle tick {e}"))?
+            .map(|v| v.sample.to_bits())
+            == [0; 2],
+        "exact inactive stereo",
+    )?;
     for seed in [0., f64::MIN_POSITIVE * 0.25] {
         let mut s = Stereo::prepare(48000.).unwrap();
         let mut times = Vec::new();
@@ -318,7 +329,7 @@ pub fn denormal(dir: &Path) -> Result<Value> {
                     }
                 }
                 if seed == 0. {
-                    ensure(q == [0.; 2], "exact silent wet")?;
+                    ensure(q.map(f64::to_bits) == [0; 2], "exact silent wet")?;
                 }
                 black_box(q);
             }
@@ -340,78 +351,42 @@ pub fn denormal(dir: &Path) -> Result<Value> {
     Ok(result)
 }
 
-pub fn stress(dir: &Path) -> Result<Value> {
-    let fs = 48000.;
-    let mut s = Stereo::prepare(fs).unwrap();
-    let hop = 240;
-    let mut input = vec![Host::default(); 8193];
-    let mut output = vec![[0.; 2]; 8193];
-    let mut physical = [0u64; 2];
-    let mut max_ns = 0;
-    let mut misses = 0;
-    let mut blocks = 0;
-    let mut heap = [0; 3];
-    let mut generation = 0;
-    let mut origin = 0;
-    let start = Instant::now();
-    while start.elapsed() < Duration::from_secs(600) {
-        let len = [64, 127, 17, 1, 8193][blocks % 5];
-        for (i, h) in input[..len].iter_mut().enumerate() {
-            let t = s.clock.tick + i as u64;
-            if t - origin == 24000 {
-                origin = t;
-                generation += 1;
-            }
-            *h = frame(t, origin, generation, fs, hop);
-            let age = t - origin;
-            for (j, f) in h.lanes.iter_mut().enumerate() {
-                let token = Token {
-                    generation,
-                    serial: 2,
-                };
-                if age >= 12000 {
-                    f.hz = 196. * (1. + 0.00001 * ((age - 12000) % 2400) as f64);
-                    if let Some(stamp) = &mut f.support {
-                        stamp.owner = token;
-                    }
-                }
-                match age {
-                    6000 => f.events.gesture = Gesture::Hold,
-                    8400 => f.events.gesture = Gesture::Compatible,
-                    12000 => f.events.gesture = Gesture::Change(token),
-                    12479 => {
-                        f.energy = 0.;
-                        f.events.dispose = Some(1);
-                        f.events.confirm = Some((token, t));
-                        f.events.launch = Some((token, 2));
-                    }
-                    15000..16000 => f.force = 0.,
-                    18000 if j == generation as usize % 2 => f.signed_gain = f64::INFINITY,
-                    _ => {}
-                }
+fn stress_frame(t: u64) -> Host {
+    let generation = t / 24000;
+    let origin = generation * 24000;
+    let mut h = frame(t, origin, generation, 48000., 240);
+    let age = t - origin;
+    for (j, f) in h.lanes.iter_mut().enumerate() {
+        let token = Token {
+            generation,
+            serial: 2 * generation + 2,
+        };
+        if age >= 12000 {
+            f.hz = 196. * (1. + 0.00001 * ((age - 12000) % 2400) as f64);
+            if let Some(stamp) = &mut f.support {
+                stamp.owner = token;
             }
         }
-        let mark = Instant::now();
-        let (res, counts) = measure(|| s.process(&input[..len], &mut output[..len]));
-        let ns = mark.elapsed().as_nanos();
-        for i in 0..3 {
-            heap[i] += counts[i];
+        match age {
+            6000 => f.events.gesture = Gesture::Hold,
+            8400 => f.events.gesture = Gesture::Compatible,
+            12000 => f.events.gesture = Gesture::Change(token),
+            12479 => {
+                f.energy = 0.;
+                f.events.dispose = Some(1);
+                f.events.confirm = Some((token, t));
+                f.events.launch = Some((token, 2));
+            }
+            15000..16000 => f.force = 0.,
+            18000 if j == generation as usize % 2 => f.signed_gain = f64::INFINITY,
+            _ => {}
         }
-        res.map_err(|v| format!("stress host {} site {v}", s.clock.tick))?;
-        max_ns = max_ns.max(ns);
-        misses += usize::from(ns as f64 >= len as f64 * 1e9 / fs);
-        for (j, l) in s.lanes.iter().enumerate() {
-            physical[j] = l.physical;
-        }
-        blocks += 1;
     }
-    let result = json!({"seconds":start.elapsed().as_secs_f64(),"samples":s.clock.tick,"blocks":blocks,"rate":fs,"max_ns":max_ns,"misses":misses,
-        "resets":generation,"physical":physical,"faults":s.lanes.each_ref().map(|l|l.invalidations),"heap":heap});
-    evidence::atomic(&dir.join("stress.json"), &result)?;
-    ensure(
-        heap == [0; 3] && s.lanes.iter().all(|l| l.invalidations >= 10),
-        "stress event and heap coverage",
-    )?;
-    ensure(misses == 0, "stress deadline misses")?;
-    Ok(result)
+    h
+}
+pub fn stress(dir: &Path) -> Result<Value> {
+    matrix::stress(dir)
+}
+pub fn timing_probe(dir: &Path) -> Result<Value> {
+    matrix::probe(dir)
 }
