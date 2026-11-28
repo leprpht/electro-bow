@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-11-28 · Hold isolated production Rust I1 and authorize focused remediation
+
+Retain the existing exact binary64 product, A4 and preceding-cache tests. Reconcile the bounded capture evaluation order with an independently reconstructed chronological reference, and retain the full-window and QR comparisons. Preserve the per-lane source serial high-water mark across transport reset. Address worst-case production callback cost and retain auditable timing distributions and missed-event records before repeating the affected matrix and stress measurements. Review 9's disposition applies to private isolated production I1. Baseline injected S4a retains its existing authorization. Final A2, live receipts, supported S5, shipping integration and the remaining downstream gates retain their scope. [Review 9 findings and authorization](REVIEW_09_ISOLATED_RUST_I1_IMPLEMENTATION.md#authorization)
+
 ## 2026-11-28 · Stage 09 submits isolated production I1 with qualification held
 
 Submit the private isolated implementation at `9fd6aee` with the exact signed-output and real-time gates enforced. The first published coefficient difference propagates to a binary64 product and cache discrepancy. The two B=17 moving-stereo percentile failures independently hold the timing gate. Independent Review 9 owns the disposition. [Stage 09 measurements](STAGE_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)

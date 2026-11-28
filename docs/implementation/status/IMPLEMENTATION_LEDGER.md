@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-28 · Review 9 withholds isolated production Rust I1 qualification
+
+Reviewed executable source `9fd6aee` and handoff `a4d7d36` against the clean Review 8.4 entry. The fresh joined replay reproduced the first binary64 P/A4/cache mismatch at tick 4383. All 185,000 converted samples matched. The timing matrix failed two moving-stereo percentile limits and recorded 158,500 misses. Stress recorded seven further misses, and independent 192 kHz reruns confirmed missed wall deadlines. A separate reset probe confirmed that production accepts a smaller acquisition serial in the new generation, contrary to the monotone source-serial contract. Prepared memory, measured heap, partition, denormal, compiled defect and frozen/shipping regression evidence retain their observed passes. Continue focused private remediation of R9-1 through R9-3. Baseline injected S4a and the existing downstream gates retain their scope. [Independent review](REVIEW_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)
+
 ## 2026-11-28 · Stage 09 submits isolated production I1 with qualification held
 
 Implemented bounded production capture, four correction paths, moving-phase statistics and the isolated same-call stereo output at `9fd6aee`. Prepared payload and the measured live heap counts meet their ceilings. The independent full-window signed product differs at host tick 4383. The frozen qualification passed. The 420-cell production timing matrix recorded 158,500 deadline misses and two moving-stereo p99.9 failures. The 600-second stress test counted seven more misses with zero live heap operations. The stage remains open for independent Review 9. [Stage 09 measurements](STAGE_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)
