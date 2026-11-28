@@ -54,6 +54,16 @@ pub(super) struct O2Lane {
 }
 
 impl O2Lane {
+    #[cfg(feature = "i1-replay")]
+    pub fn seed_tail(&mut self, x: f64) {
+        self.z1 = x;
+    }
+    #[cfg(feature = "i1-replay")]
+    pub fn has_subnormal(&self) -> bool {
+        [self.v, self.h, self.z1, self.z2]
+            .into_iter()
+            .any(f64::is_subnormal)
+    }
     pub fn reset(&mut self) {
         *self = Self::default();
     }

@@ -468,6 +468,7 @@ impl Candidate {
 // The historical caller separately authenticates all of its frozen hashes.
 pub(super) struct Differential {
     epoch: Candidate,
+    production: super::production::Replay,
     ticks: u64,
     origin: f64,
     previous: f64,
@@ -480,6 +481,7 @@ impl Differential {
     pub fn new(fs: f64) -> Self {
         Self {
             epoch: Candidate::new(fs),
+            production: super::production::Replay::new(fs),
             ticks: 0,
             origin: 0.,
             previous: 0.,
@@ -494,6 +496,19 @@ impl Differential {
         self.epoch
             .tick(input, &mut actual, 0)
             .map_err(|site| format!("corrected epoch fault {site}"))?;
+        let produced = self
+            .production
+            .sample(input, 0)
+            .map_err(|site| format!("production sample {} fault {site}", self.ticks))?;
+        for (column, (a, b)) in produced.iter().zip(actual).enumerate() {
+            if a.to_bits() != b.to_bits() {
+                return Err(format!(
+                    "production sample {} column {column}, expected {b:?}, got {a:?}",
+                    self.ticks
+                )
+                .into());
+            }
+        }
         for j in (0..4).chain(9..20) {
             crate::ensure(
                 actual[j].to_bits() == historical[j].to_bits(),
@@ -534,7 +549,7 @@ impl Differential {
             self.changed_audio +=
                 u64::from((actual[4 + j] as f32).to_bits() != (historical[4 + j] as f32).to_bits());
         }
-        Ok(actual)
+        Ok(produced)
     }
 }
 

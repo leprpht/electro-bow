@@ -9,6 +9,8 @@ rust-version = "1.100"
 publish = false
 
 [dependencies]
+libc = "=0.2.191"
+electrobow-dsp = { path = "../../rust/dsp", features = ["i1-replay"] }
 hound = "=3.5.1"
 num-rational = "=0.4.2"
 num-traits = "=0.2.19"

@@ -365,3 +365,10 @@ pub fn run(dir: &Path) -> Result<Value> {
         json!({"cases":controls,"frames":f.frames.len(),"retired_decisions":trajectory.decisions,"behavior":{"parity":[0,0.5,1],"vetoed":trajectory.decisions.iter().filter(|(_,ok)|!*ok).count()}}),
     )
 }
+
+pub(super) fn production(dir: &Path) -> Result<Value> {
+    let f = Fixture::new(dir)?;
+    let trajectory = drive(&f.frames, &f.independent, 48000.)?;
+    f.check(&Kernel::Production, &trajectory)?;
+    Ok(json!({"frames":f.frames.len(),"decisions":trajectory.decisions}))
+}

@@ -7,3 +7,6 @@ publish = false
 [lib]
 name = "electrobow_dsp"
 crate-type = ["staticlib", "rlib"]
+
+[features]
+i1-replay = []

@@ -11,6 +11,7 @@ pub const INPUTS: &[&str] = &[
     "source_identity.rs",
     "src",
     "contracts",
+    "../../rust/dsp/src/instrument",
     "native",
     "reference/acoustic.json",
     "reference/mu-bounds.json",

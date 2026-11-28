@@ -124,6 +124,7 @@ impl Eligibility {
     }
 }
 mod closure;
+pub(super) use closure::production_joined;
 pub use closure::qualify;
 pub(crate) use closure::validate_contract;
 struct Lane<'a> {
@@ -207,7 +208,7 @@ impl<'a> Lane<'a> {
             }
             self.target = vector;
         }
-        let corrected = matches!(self.kernel, Kernel::Corrected);
+        let corrected = !matches!(self.kernel, Kernel::Historical(_));
         self.site = 0;
         let character = self
             .host_mix
@@ -703,24 +704,11 @@ pub fn run(out: &Path) -> Result<Value> {
 pub fn faults(out: &Path) -> Result<Value> {
     fault_cases(out, &Kernel::build(out)?)
 }
-fn fault_cases(out: &Path, kernel: &Kernel) -> Result<Value> {
-    let exe = replay::build(out, None)?;
-    let corrected = matches!(kernel, Kernel::Corrected);
-    let paths = [render(&exe, 2)?, render(&exe, 2)?];
-    let schedule = super::clock::fault_schedule(None)?;
-    let signed = -1.3;
-    let mut original = Lane::new(kernel);
-    original.fault_trial = true;
-    let mut healthy = Vec::new();
-    for t in 0..8500 {
-        healthy.push(original.tick(t, &schedule, &paths, "reference", signed)?.0);
-    }
-    let closure = healthy
-        .iter()
-        .position(|r| r[16] != 0.)
-        .ok_or("native block closure")?;
-    let mut rows = BTreeMap::new();
-    for (label, tick, probe, site, operand) in [
+fn arithmetic_cases(
+    closure: usize,
+    corrected: bool,
+) -> [(&'static str, usize, i32, i32, Operand); 18] {
+    [
         ("phase", 3300, 1, 1, Operand::Native),
         ("increment", 3100, 11, 1, Operand::Native),
         ("bank", 2639, 3, 3, Operand::Native),
@@ -745,7 +733,26 @@ fn fault_cases(out: &Path, kernel: &Kernel) -> Result<Value> {
             if corrected { 1 } else { 5 },
             Operand::StoredPhase(f64::MAX),
         ),
-    ] {
+    ]
+}
+pub(super) fn fault_cases(out: &Path, kernel: &Kernel) -> Result<Value> {
+    let exe = replay::build(out, None)?;
+    let corrected = !matches!(kernel, Kernel::Historical(_));
+    let paths = [render(&exe, 2)?, render(&exe, 2)?];
+    let schedule = super::clock::fault_schedule(None)?;
+    let signed = -1.3;
+    let mut original = Lane::new(kernel);
+    original.fault_trial = true;
+    let mut healthy = Vec::new();
+    for t in 0..8500 {
+        healthy.push(original.tick(t, &schedule, &paths, "reference", signed)?.0);
+    }
+    let closure = healthy
+        .iter()
+        .position(|r| r[16] != 0.)
+        .ok_or("native block closure")?;
+    let mut rows = BTreeMap::new();
+    for (label, tick, probe, site, operand) in arithmetic_cases(closure, corrected) {
         let mut left = Lane::new(kernel);
         left.fault_trial = true;
         left.challenge = Some(Challenge {
@@ -1295,4 +1302,127 @@ pub fn retirement(out: &Path) -> Result<Value> {
     Ok(
         json!({"retirement":{"trial":trial,"reset":6101,"revoked":7100,"renewed":8500},"lifecycle":super::clock::retire_clock()?}),
     )
+}
+
+pub(super) fn actual_faults(out: &Path) -> Result<Value> {
+    use electrobow_dsp::i1_replay::{
+        Controller, Host, Receipt, ReplayOperand, Stereo, Update,
+        capture::Gesture,
+        projection::{Support, Token},
+    };
+    let exe = replay::build(out, None)?;
+    let path = render(&exe, 2)?;
+    let closure = 479 + 2 * (4. * RATE / 196.).round() as usize - 1;
+    let mut rows = BTreeMap::new();
+    for (label, tick, probe, site, operand) in arithmetic_cases(closure, true) {
+        let mut s = Stereo::prepare(RATE).unwrap();
+        let mut previous = [0.; 2];
+        for t in 0usize..8500 {
+            let mut host = Host {
+                direct: [0.08, -0.12],
+                character: 0.37,
+                ..Default::default()
+            };
+            for (j, f) in host.lanes.iter_mut().enumerate() {
+                let recovered = j == 0 && t >= 6000;
+                let token = Token {
+                    generation: 0,
+                    serial: if recovered { 2 } else { 1 },
+                };
+                let begin = if recovered { 6479 } else { 479 };
+                let age = t.saturating_sub(begin);
+                *f = Controller {
+                    hz: path.pitch[age],
+                    speed: 0.1,
+                    force: 1.8 * 0.1 / 1.65,
+                    depth: path.depths[age],
+                    energy: if t <= 479 || t == begin { 0. } else { 0.63 },
+                    signed_gain: -1.3,
+                    observed: true,
+                    ..Default::default()
+                };
+                if t == 0 || (j == 0 && t == 6000) {
+                    f.events.gesture = Gesture::Pick(token);
+                }
+                if (t + 1) % 240 == 0 {
+                    f.identity_stamp = Some((0, t as u64));
+                    f.support = Some(Support {
+                        owner: token,
+                        tick: t as u64,
+                        hz: 196.,
+                        quality: 0.95,
+                        amplitude: 0.08,
+                        floor: 0.00032,
+                        movement: 0.5,
+                        supported: true,
+                        compatible: true,
+                    });
+                }
+                if t == begin {
+                    f.events.confirm = Some((token, t as u64));
+                    f.events.launch = Some((token, token.serial));
+                    f.receipt = Update::Grant(Receipt {
+                        generation: 0,
+                        epoch: token.serial,
+                        rate: RATE,
+                        issued: t as u64,
+                        through: 9000,
+                        ranges: [[65., 1320.], [0., 0.16], [0., 1.], [0., 1.]],
+                    });
+                }
+            }
+            match operand {
+                Operand::Native if t == tick => s.lanes[0].operand = ReplayOperand::State(probe),
+                Operand::M5 if (tick + 1 - 180..=tick).contains(&t) => {
+                    s.lanes[0].operand = ReplayOperand::M5(1e153)
+                }
+                Operand::StoredPhase(v) if t == tick => s.lanes[0].monitor.phase = v,
+                Operand::Cache if t == tick => {
+                    s.lanes[0].operand = ReplayOperand::Delivery(4.);
+                    host.lanes[0].energy = f64::MAX;
+                }
+                _ => {}
+            }
+            let pair = s
+                .tick(&host)
+                .map_err(|f| format!("{label} host {t} site {f}"))?;
+            let expected_commits = t.saturating_sub(478).min(tick - 478) + t.saturating_sub(6478);
+            let lane = &s.lanes[0];
+            let peer = &s.lanes[1];
+            ensure(
+                lane.fault == if t == tick { Some(site) } else { None },
+                &format!("{label} host {t} actual fault owner {:?}", lane.fault),
+            )?;
+            ensure(
+                lane.physical == expected_commits as u64
+                    && lane.electrical_commits == lane.physical
+                    && lane.invalidations == u64::from(t >= tick),
+                "arithmetic commit ownership",
+            )?;
+            ensure(
+                peer.physical == t.saturating_sub(478) as u64 && peer.invalidations == 0,
+                "arithmetic peer progression",
+            )?;
+            if t >= 479 {
+                let p = if t == 479 { 0. } else { 0.63 } * (-1.3 * path.delivery[t - 479][3]);
+                ensure(
+                    pair[1].product.to_bits() == p.to_bits(),
+                    "independent healthy peer",
+                )?;
+            }
+            if t < tick && t >= 479 {
+                let e = host.lanes[0].energy;
+                previous = [e, e * (-1.3 * path.delivery[t - 479][3])];
+            }
+            if (tick..tick + 240).contains(&t) {
+                let [e, p] = previous.map(|v| (tick + 239 - t) as f64 / 240. * v);
+                ensure(
+                    pair[0].energy == e && pair[0].product.to_bits() == p.to_bits(),
+                    "independent arithmetic fade",
+                )?;
+            }
+        }
+        rows.insert(label,json!({"tick":tick,"site":site,"zero":tick+239,"preceding":previous,"fresh":6479,"commits":tick-478}));
+    }
+    Ok(json!(rows))
 }

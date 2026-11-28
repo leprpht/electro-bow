@@ -18,6 +18,7 @@ impl std::error::Error for EpochFault {}
 pub enum Kernel {
     Historical(Native),
     Corrected,
+    Production,
 }
 pub struct Native {
     _library: Library,
@@ -64,6 +65,9 @@ impl Kernel {
         }
     }
     pub fn epoch(&self, fs: f64) -> Epoch<'_> {
+        if matches!(self, Self::Production) {
+            return Epoch::Production(Box::new(super::production::Replay::new(fs)));
+        }
         let Self::Historical(kernel) = self else {
             return Epoch::Rust(Box::new(super::candidate::Candidate::new(fs)));
         };
@@ -75,6 +79,7 @@ impl Kernel {
 }
 pub enum Epoch<'a> {
     Native(NativeEpoch<'a>),
+    Production(Box<super::production::Replay>),
     Rust(Box<super::candidate::Candidate>),
 }
 pub struct NativeEpoch<'a> {
@@ -87,6 +92,12 @@ impl Epoch<'_> {
         ensure(input.len() == output.len(), "epoch buffer length")?;
         let native = match self {
             Self::Native(native) => native,
+            Self::Production(p) => {
+                for (i, (f, r)) in input.iter().zip(output).enumerate() {
+                    *r = p.sample(f, probe).map_err(|site| EpochFault(site, i))?;
+                }
+                return Ok(());
+            }
             Self::Rust(state) => {
                 for (i, (frame, row)) in input.iter().zip(output).enumerate() {
                     state
@@ -119,12 +130,14 @@ impl Epoch<'_> {
         // Existing Review 8.2 probe offset in the size-checked offline C++ object.
         match self {
             Self::Native(native) => native.state[3808 / 8] = value.to_bits(),
+            Self::Production(p) => p.state.phase = value,
             Self::Rust(state) => state.phase = value,
         }
     }
     pub fn stats(&mut self, retired: bool) -> [f64; 123] {
         let native = match self {
             Self::Native(native) => native,
+            Self::Production(p) => return p.state.stats(retired),
             Self::Rust(state) => return state.stats(retired),
         };
         let mut words = [0.; 123];

@@ -242,7 +242,7 @@ pub fn run(out: &Path) -> Result<Value> {
 pub fn corrected() -> Result<Value> {
     cases(&Kernel::Corrected)
 }
-fn cases(kernel: &Kernel) -> Result<Value> {
+pub(super) fn cases(kernel: &Kernel) -> Result<Value> {
     let threshold = 10f64.powf(0.1425);
     let mut rows = Vec::new();
     for (fs, kind, r) in [

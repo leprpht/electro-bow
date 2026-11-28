@@ -368,3 +368,264 @@ pub(crate) fn validate_contract(results: &Value, run: &Path) -> Result<()> {
     }
     Ok(())
 }
+
+/// Drive production with the raw DI, winning gestures and stamped controls.
+/// The expected capture, guide rows, bank, QR and fade run on independent state.
+pub(in crate::identity) fn production_joined(out: &Path) -> Result<Value> {
+    use electrobow_dsp::i1_replay::{
+        Controller, Host, Receipt, Stereo, Update,
+        capture::{Events, Gesture},
+        projection::{Support, Token},
+    };
+    let exe = replay::build(out, None)?;
+    let paths = [render(&exe, 1)?, render(&exe, 2)?, render(&exe, 3)?];
+    let detection = 9820;
+    let ordinary = stereo_clock::schedule(None)?;
+    let injured = stereo_clock::schedule(Some(detection))?;
+    let nominal = normalized(&ordinary, &paths)?;
+    let interrupted = normalized(&injured, &paths)?;
+    let mut results = Vec::new();
+    for (label, damaged, poison, reset) in [
+        ("ordinary", None, 0., None),
+        ("maximum", Some(0), f64::MAX, None),
+        ("nan", Some(1), f64::NAN, None),
+        ("infinity", Some(1), f64::INFINITY, None),
+        ("reset", Some(0), f64::MAX, Some(9860)),
+    ] {
+        let mut stereo = Stereo::prepare(RATE).ok_or("production prepare")?;
+        let mut preceding = [[0.; 2]; 2];
+        let mut worst = 0f64;
+        let mut commits = [0; 2];
+        let mut mismatches = [0u64; 4];
+        let mut first = None;
+        let mut first_feature = None;
+        let mut samples = Sha256::new();
+        for host_tick in 0..N {
+            let origin = reset.filter(|&r| r <= host_tick).unwrap_or(0);
+            let t = host_tick - origin;
+            let generation = u64::from(origin > 0);
+            let epoch = if t < 9719 {
+                1
+            } else if t < 15599 {
+                2
+            } else {
+                3
+            };
+            let age = t.saturating_sub([479, 9719, 15599][epoch - 1]);
+            let path = &paths[epoch - 1];
+            let mut host = Host {
+                reset: reset == Some(host_tick),
+                character: character(t),
+                pre_swell: [stereo_clock::input(t); 2],
+                direct: [stereo_clock::input(t), right_direct(t)],
+                ..Default::default()
+            };
+            for (j, dest) in host.lanes.iter_mut().enumerate() {
+                let token = Token {
+                    generation,
+                    serial: if t < 9479 {
+                        1
+                    } else if t < 15000 {
+                        2
+                    } else {
+                        3
+                    },
+                };
+                let mut e = Events {
+                    generation,
+                    ..Default::default()
+                };
+                match t {
+                    0 | 9479 | 15000 => e.gesture = Gesture::Pick(token),
+                    7679 => e.gesture = Gesture::Hold,
+                    13000 => e.gesture = Gesture::Mute,
+                    14680 => e.dispose = Some(2),
+                    _ => {}
+                }
+                let launch = matches!(t, 479 | 9719 | 15599);
+                if launch {
+                    e.confirm = Some((token, host_tick as u64 + 1000));
+                    e.launch = Some((token, epoch as u64));
+                }
+                if t == 9719 {
+                    e.dispose = Some(1);
+                }
+                let due = (t + 1) % 240 == 0;
+                *dest = Controller {
+                    events: e,
+                    support: due.then_some(Support {
+                        owner: token,
+                        tick: host_tick as u64,
+                        hz: 196.,
+                        quality: 0.95,
+                        amplitude: 0.08,
+                        floor: 0.00032,
+                        movement: 0.5,
+                        supported: !(7679..9479).contains(&t),
+                        compatible: true,
+                    }),
+                    identity_stamp: due.then_some((generation, host_tick as u64)),
+                    receipt: if launch {
+                        Update::Grant(Receipt {
+                            generation,
+                            epoch: epoch as u64,
+                            rate: RATE,
+                            issued: host_tick as u64,
+                            through: u64::MAX,
+                            ranges: [[65., 1320.], [0., 0.16], [0., 1.], [0., 1.]],
+                        })
+                    } else {
+                        Update::Keep
+                    },
+                    observed: !(6200..7100).contains(&t),
+                    hz: path.pitch[age],
+                    speed: 0.1,
+                    force: if epoch == 1 && age >= 8000 {
+                        0.
+                    } else {
+                        1.8 * 0.1 / 1.65
+                    },
+                    depth: path.depths[age],
+                    energy: envelope(t),
+                    signed_gain: gain(j, t),
+                };
+            }
+            if let Some(j) = damaged
+                && host_tick == detection
+            {
+                stereo.lanes[j].monitor.phase = poison;
+            }
+            let pair = stereo
+                .tick(&host)
+                .map_err(|s| format!("production tick {host_tick} site {s}"))?;
+            for (j, value) in pair.into_iter().enumerate() {
+                let lane = &stereo.lanes[j];
+                let affected = damaged == Some(j) && origin == 0;
+                let wet = if affected { interrupted[t] } else { nominal[t] };
+                let fade = affected && (detection..detection + 240).contains(&t);
+                let live = wet.is_some() && !fade;
+                commits[j] += u64::from(live || (affected && t == detection));
+                let check = |ok: bool, op: &str| -> Result<()> {
+                    if ok {
+                        Ok(())
+                    } else {
+                        Err(format!("{label} host {host_tick} lane {j}: {op}").into())
+                    }
+                };
+                check(
+                    lane.physical == commits[j] && lane.electrical_commits == commits[j],
+                    "same-call commit / physical replay",
+                )?;
+                check(
+                    lane.invalidations == u64::from(damaged == Some(j) && host_tick >= detection),
+                    "single invalidation",
+                )?;
+                check(
+                    lane.fault
+                        == if affected && t == detection {
+                            Some(1)
+                        } else {
+                            None
+                        },
+                    "phase fault ownership",
+                )?;
+                if live || affected && t == detection {
+                    check(
+                        lane.m5.to_bits() == path.rows[age][11].to_bits(),
+                        "original M5",
+                    )?;
+                    check(
+                        lane.q
+                            == [
+                                path.rows[age][25],
+                                path.rows[age][26],
+                                path.rows[age][27],
+                                path.delivery[age][3],
+                            ],
+                        "four electrical returns",
+                    )?;
+                }
+                let schedule = if affected { &injured } else { &ordinary };
+                if let Some(k) = schedule.partition_point(|r| r.0 <= t).checked_sub(1) {
+                    let (_, owner, target) = schedule[k];
+                    if !fade && live && owner.is_some() {
+                        for (order, (actual, expected)) in
+                            lane.capture.target.iter().zip(target).enumerate()
+                        {
+                            check(
+                                (actual - expected).abs() <= 2e-11,
+                                "full-window published coefficient",
+                            )?;
+                            if actual.to_bits() != expected.to_bits() && first_feature.is_none() {
+                                first_feature = Some(
+                                    json!({"tick":host_tick,"lane":j,"order":order+1,"actual":actual,"expected":expected}),
+                                );
+                            }
+                        }
+                    }
+                }
+                let expected = if live {
+                    let w = wet.unwrap();
+                    worst = worst.max((value.normalized - w).abs());
+                    check(
+                        (value.normalized - w).abs() <= 2e-11,
+                        "independent normalized wet",
+                    )?;
+                    check(
+                        value.signed.to_bits() == (gain(j, t) * value.normalized).to_bits(),
+                        "signed gain",
+                    )?;
+                    check(
+                        value.product.to_bits() == (envelope(t) * value.signed).to_bits(),
+                        "signed product",
+                    )?;
+                    [envelope(t), envelope(t) * (gain(j, t) * w)]
+                } else if fade {
+                    let s = (239 - (t - detection)) as f64 / 240.;
+                    preceding[j].map(|x| s * x)
+                } else {
+                    [0.; 2]
+                };
+                if !fade {
+                    preceding[j] = expected;
+                }
+                let mix = (1. - host.character * expected[0]) * host.direct[j]
+                    + host.character * expected[1];
+                check(value.energy == expected[0], "emitted energy")?;
+                let same_input = (1. - host.character * value.energy) * host.direct[j]
+                    + host.character * value.product;
+                check(
+                    same_input.to_bits() == value.mix.to_bits()
+                        && (same_input as f32).to_bits() == value.sample.to_bits(),
+                    "actual Character mix",
+                )?;
+                if fade && t == detection + 239 {
+                    preceding[j] = [0.; 2];
+                }
+                let equal = [
+                    value.product.to_bits() == expected[1].to_bits(),
+                    value.mix.to_bits() == mix.to_bits(),
+                    value.sample.to_bits() == (mix as f32).to_bits(),
+                    lane.cache.map(f64::to_bits) == preceding[j].map(f64::to_bits),
+                ];
+                for (n, ok) in mismatches.iter_mut().zip(equal) {
+                    *n += u64::from(!ok);
+                }
+                if !equal.into_iter().all(|v| v) && first.is_none() {
+                    first = Some(
+                        json!({"host":host_tick,"lane":j,"expected_product":expected[1],"actual_product":value.product,
+        "expected_wet":wet,"actual_wet":value.normalized,"expected_mix":mix,"actual_mix":value.mix,"matches":equal}),
+                    );
+                }
+                samples.update(value.sample.to_le_bytes());
+            }
+        }
+        results.push(json!({"case":label,"ticks":N,"commits":commits,"max_wet_error":worst,"mismatches_product_mix_f32_cache":mismatches,"first_divergence":first,"first_feature_difference":first_feature,"emitted_sha256":format!("{:x}",samples.finalize())}));
+    }
+    crate::evidence::atomic(&out.join("joined.json"), &json!(results))?;
+    ensure(
+        results.iter().all(|r| r["first_divergence"].is_null()),
+        "production signed-output word equivalence (see joined.json)",
+    )?;
+    Ok(results.into())
+}

@@ -151,11 +151,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "electrobow-dsp"
+version = "0.1.0"
+
+[[package]]
 name = "electrobow-validation"
 version = "0.1.0"
 dependencies = [
  "csv",
+ "electrobow-dsp",
  "hound",
+ "libc",
  "libloading",
  "nalgebra",
  "num-rational",

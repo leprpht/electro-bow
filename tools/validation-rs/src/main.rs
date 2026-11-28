@@ -77,6 +77,15 @@ const SUITES: &[&str] = &[
     "i1-path-mutants",
     "i1-capture",
     "i1-review82",
+    "i1-production-numerics",
+    "i1-production-qualification",
+    "i1-production-stress",
+    "i1-production-denormal",
+    "i1-production-audio",
+    "i1-production-controls",
+    "i1-production-mutants",
+    "i1-production-memory",
+    "i1-production-timing",
     "i1-contract",
     "signed-compare",
     "i1-motion",
@@ -112,6 +121,15 @@ fn execute(suite: &str, dir: &Path, reference: &Path) -> Result<Value> {
         "native" => process::native(dir),
         "package" => package::run(dir),
         "signed-compare" => identity::deadlines::signed(reference),
+        "i1-production-numerics" => identity::production::numerics(dir),
+        "i1-production-qualification" => qualification::production(dir, reference),
+        "i1-production-stress" => identity::resources::stress(dir),
+        "i1-production-denormal" => identity::resources::denormal(dir),
+        "i1-production-audio" => identity::production::listening(dir),
+        "i1-production-controls" => identity::production::controls(dir),
+        "i1-production-mutants" => identity::transaction_mutants::production(dir),
+        "i1-production-memory" => identity::resources::memory(),
+        "i1-production-timing" => identity::resources::timing(dir),
         "i1-contract" => identity::stereo::qualify(dir),
         "i1-review82" => identity::deadlines::run(dir),
         "i1-capture" => identity::capture::run(),
@@ -281,6 +299,7 @@ fn run() -> Result<()> {
                     | "signed-compare"
                     | "i1-bank-compare"
                     | "qualification"
+                    | "i1-production-qualification"
                     | "differential"
             ) && args.len() == 2),
         "unexpected argument",

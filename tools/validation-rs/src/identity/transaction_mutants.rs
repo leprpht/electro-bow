@@ -136,6 +136,112 @@ fn cases() -> Vec<Mutant<'static>> {
     cases
 }
 pub fn run(out: &Path) -> Result<Value> {
+    execute(out, cases())
+}
+pub fn production(out: &Path) -> Result<Value> {
+    let mut variants = Vec::new();
+    for (name, file, old, new, predicate) in [
+        (
+            "half product",
+            "mod.rs",
+            "let product = f.energy * signed;",
+            "let product = 0.5 * f.energy * signed;",
+            "signed product",
+        ),
+        (
+            "missing gain",
+            "mod.rs",
+            "let signed = f.signed_gain * wet;",
+            "let signed = wet;",
+            "signed gain",
+        ),
+        (
+            "incorrect Character",
+            "mod.rs",
+            "+ character * self.product;",
+            "+ self.product;",
+            "live Character mix",
+        ),
+        (
+            "double E",
+            "mod.rs",
+            "let product = f.energy * signed;",
+            "let product = f.energy * f.energy * signed;",
+            "signed product",
+        ),
+        (
+            "cached fade",
+            "mod.rs",
+            "out.product = scale * self.cache[1];",
+            "out.product = scale * self.cache[0] * self.cache[1];",
+            "independent cached fade",
+        ),
+        (
+            "late neutral",
+            "epoch.rs",
+            "let scale = self.slew.advance(self.target, ramp_ticks);",
+            "let step=1./f64::from(ramp_ticks);self.slew.value+=(self.target-self.slew.value).clamp(-step,step);let scale=self.slew.value;",
+            "exact neutral on Nth decrement",
+        ),
+        (
+            "neutral fourth",
+            "epoch.rs",
+            "let b = self.basis(f, probe)?;",
+            "d[3]=0.;let b = self.basis(f, probe)?;",
+            "constant delivery final wet",
+        ),
+        (
+            "wrong candidate",
+            "epoch.rs",
+            "if ok && self.best < 0 {",
+            "if ok {",
+            "corrected full-scale setup",
+        ),
+        (
+            "expiry bypass",
+            "capture.rs",
+            "tick - self.anchor >= p.acquisition_expiry_ticks",
+            "tick - self.anchor > p.acquisition_expiry_ticks",
+            "elapsed acquisition eligibility",
+        ),
+        (
+            "wrong phase owner",
+            "epoch.rs",
+            "if !(0. ..=limit).contains(&self.phase) {\n            return Err(1);",
+            "if !(0. ..=limit).contains(&self.phase) {return Err(5);",
+            "phase fault ownership",
+        ),
+        (
+            "double invalidation",
+            "mod.rs",
+            "self.invalidations += 1;",
+            "self.invalidations += 2;",
+            "single invalidation",
+        ),
+        (
+            "physical replay",
+            "mod.rs",
+            "self.fault = Some(site);",
+            "if self.guide.tick_observed(f.hz,f.speed,f.force).is_ok_and(|s|s.is_some()){self.physical+=1;}self.fault = Some(site);",
+            "same-call physical commit",
+        ),
+    ] {
+        variants.push(Mutant {
+            name,
+            file: match file {
+                "mod.rs" => "../../../rust/dsp/src/instrument/i1/mod.rs",
+                "epoch.rs" => "../../../rust/dsp/src/instrument/i1/epoch.rs",
+                _ => "../../../rust/dsp/src/instrument/i1/capture.rs",
+            },
+            old,
+            new,
+            suite: "i1-production-controls",
+            predicate,
+        });
+    }
+    execute(out, variants)
+}
+fn execute(out: &Path, variants: Vec<Mutant<'_>>) -> Result<Value> {
     ensure(
         std::env::var_os("ELECTROBOW_EXPECT_EARLY_MUTANT_REJECTION").is_none(),
         "complete mutant escaped its nominated behavioral boundary",
@@ -166,7 +272,7 @@ pub fn run(out: &Path) -> Result<Value> {
     let git = process::check(Command::new("git").args(["rev-parse", "--absolute-git-dir"]))?;
     let git = std::str::from_utf8(&git.stdout)?.trim();
     let mut measured = BTreeMap::new();
-    for variant in cases() {
+    for variant in variants {
         let source = dest.join("src").join(variant.file);
         let before = fs::read_to_string(&source)?;
         let mut modified = before.clone();

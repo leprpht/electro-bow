@@ -2,6 +2,8 @@
 #![forbid(unsafe_code)]
 
 mod body;
+#[allow(dead_code)]
+pub(crate) mod i1;
 // Prepared physical model is private until controller integration.
 #[cfg_attr(not(test), allow(dead_code))]
 mod friction;

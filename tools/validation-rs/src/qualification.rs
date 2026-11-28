@@ -75,6 +75,9 @@ pub fn validate_children(
     revision: &str,
     executable: &str,
 ) -> Result<()> {
+    if suite == "i1-production-qualification" {
+        return inspect_production(dir, results, revision, executable);
+    }
     if !matches!(
         suite,
         "qualification" | "regression" | "differential" | "o2-qualification"
@@ -305,5 +308,70 @@ pub fn run(
     }
     Ok(
         json!({"suites":reports,"historical_comparisons":historical,"unresolved_artifact_differences":differences}),
+    )
+}
+
+const PRODUCTION: &[&str] = &[
+    "i1-production-memory",
+    "i1-production-controls",
+    "i1-production-numerics",
+    "i1-production-denormal",
+    "i1-production-audio",
+    "i1-production-mutants",
+    "qualification",
+    "i1-production-timing",
+    "i1-production-stress",
+];
+pub fn production(dir: &Path, reference: &Path) -> Result<Value> {
+    let exe = dir
+        .canonicalize()?
+        .join(format!("runner{}", std::env::consts::EXE_SUFFIX));
+    fs::copy(std::env::current_exe()?, &exe)?;
+    let root = dir.canonicalize()?.join("children");
+    let mut rows = BTreeMap::new();
+    let mut failed = Vec::new();
+    for &suite in PRODUCTION {
+        let mut cmd = Command::new(&exe);
+        cmd.arg(suite).env("ELECTROBOW_VALIDATION_OUT", &root);
+        if suite == "qualification" {
+            cmd.arg(reference.canonicalize()?);
+        }
+        let result = cmd.output()?;
+        fs::write(dir.join(format!("{suite}.stdout")), result.stdout)?;
+        fs::write(dir.join(format!("{suite}.stderr")), result.stderr)?;
+        let receipt = publication::inspect(&root.join(suite), suite)?;
+        if !result.status.success() || receipt["status"] != "passed" {
+            failed.push(suite);
+        }
+        rows.insert(suite,json!({"status":receipt["status"],"run":receipt["run_id"],"evidence":receipt["artifacts"]["evidence.json"],"error":receipt["error"]}));
+        evidence::atomic(&dir.join("inventory.json"), &json!(rows))?;
+    }
+    ensure(
+        failed.is_empty(),
+        &format!("production exit held at {}", failed.join(", ")),
+    )?;
+    Ok(json!({"suites":rows}))
+}
+fn inspect_production(dir: &Path, results: &Value, revision: &str, exe: &str) -> Result<()> {
+    ensure(
+        evidence::digest(&dir.join(format!("runner{}", std::env::consts::EXE_SUFFIX)))? == exe,
+        "production executable",
+    )?;
+    let mut rows = BTreeMap::new();
+    for &suite in PRODUCTION {
+        let r = publication::inspect(&dir.join("children").join(suite), suite)?;
+        ensure(
+            r["schema"] == 3
+                && r["status"] == "passed"
+                && r["revision"] == revision
+                && r["executable_sha256"] == exe,
+            "production child receipt",
+        )?;
+        rows.insert(suite,json!({"status":r["status"],"run":r["run_id"],"evidence":r["artifacts"]["evidence.json"],"error":null}));
+    }
+    ensure(
+        json!(rows) == results["suites"]
+            && json!(rows) == evidence::strict(&fs::read(dir.join("inventory.json"))?)?,
+        "production child inventory",
     )
 }

@@ -227,6 +227,7 @@ pub(crate) fn dependent(bytes: &[u8], suite: &str, id: &str, run: &Path) -> Resu
     if suite == "i1-contract" {
         crate::identity::stereo::validate_contract(&payload["results"], run)?;
     }
+    crate::identity::production::validate(suite, &payload["results"], run)?;
     Ok(payload)
 }
 
@@ -274,6 +275,7 @@ pub fn run(suite: &str, root: &Path, body: impl FnOnce(&Path) -> Result<Value>) 
         evidence::atomic(&path.join("provenance.json"),&json!({"source_sha256":compiled,"revision":receipt.revision,"executable_sha256":receipt.executable_sha256,"run_id":id,"suite":suite,"rustc":env!("VALIDATION_RUSTC"),"target":env!("VALIDATION_TARGET"),"profile":env!("VALIDATION_PROFILE"),"inputs":inputs}))?;
         body(&path)
     })().and_then(|v| {
+        crate::identity::production::validate(suite,&v,&path)?;
         crate::qualification::validate_children(&path, suite, &v, &receipt.revision, &receipt.executable_sha256)?;
         evidence::atomic(
             &path.join("evidence.json"),

@@ -284,3 +284,6 @@ pub fn compare(root: &Path) -> Result<Value> {
     ensure(expected.is_empty(), "missing I1 bank case")?;
     Ok(json!({"cases":rows,"reference_manifest":evidence::digest(&manifest)?}))
 }
+
+pub mod production;
+pub mod resources;

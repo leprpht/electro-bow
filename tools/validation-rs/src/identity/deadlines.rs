@@ -155,6 +155,9 @@ fn withdrawal_frames(fs: f64, n: usize, revoke: usize) -> Vec<[f64; 20]> {
 }
 
 pub fn corrected() -> Result<Value> {
+    withdrawal(&Kernel::Corrected)
+}
+pub(super) fn withdrawal(kernel: &Kernel) -> Result<Value> {
     use super::candidate::Slew;
     let mut rows = Vec::new();
     for fs in [
@@ -174,7 +177,7 @@ pub fn corrected() -> Result<Value> {
         let end = revoke + n - 1;
         let mut frames = withdrawal_frames(fs, end + 2, revoke);
         let mut output = vec![[0.; 20]; frames.len()];
-        Kernel::Corrected.epoch(fs).run(&frames, &mut output, 0)?;
+        kernel.epoch(fs).run(&frames, &mut output, 0)?;
         ensure(output[revoke - 1][8] == 1., "corrected full-scale setup")?;
         ensure(
             output[revoke..end].iter().all(|r| r[8] > 0.) && output[end][8] == 0.,
@@ -187,7 +190,7 @@ pub fn corrected() -> Result<Value> {
         let original_neutral = output[end][7];
         // Repeat the same complete ramp with signed zeros on the endpoint.
         frames[end][2..6].copy_from_slice(&[-0., 0., -0., -0.]);
-        Kernel::Corrected.epoch(fs).run(&frames, &mut output, 0)?;
+        kernel.epoch(fs).run(&frames, &mut output, 0)?;
         ensure(
             output[end][8] == 0.
                 && (0..4).all(|j| output[end][4 + j].to_bits() == frames[end][2 + j].to_bits()),
@@ -203,8 +206,10 @@ pub fn corrected() -> Result<Value> {
         let mut reversals = 0;
         for grid in 0..=16 {
             let mut ramp = Slew::default();
+            let mut actual = electrobow_dsp::i1_replay::epoch::Slew::default();
             for _ in 0..n {
                 ramp.advance(grid as f64 / 16., n as u32);
+                actual.advance(grid as f64 / 16., n as u32);
             }
             for (target, ticks) in [
                 (1., 7),
@@ -219,6 +224,12 @@ pub fn corrected() -> Result<Value> {
                 for tick in 1..=ticks {
                     let before = ramp.value;
                     let x = ramp.advance(target, n as u32);
+                    if matches!(kernel, Kernel::Production) {
+                        ensure(
+                            actual.advance(target, n as u32).to_bits() == x.to_bits(),
+                            "production reversal",
+                        )?;
+                    }
                     let distance = tick as f64 / n as f64;
                     let expected = if origin < target {
                         (origin + distance).min(target)
