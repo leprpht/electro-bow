@@ -138,3 +138,18 @@ sandbox-exec -f "$profile" "$v" inspect qualification
 The complete invocation includes the corrected contract, layout, clock/event, evidence, native and historical suites. The Rust publication integration test exercises both CLI boundaries on the coherently rehashed null report. Run it with `cargo test --release --locked --offline --manifest-path tools/validation-rs/Cargo.toml --test publication`.
 
 Inspection of corrected contract evidence uses the registered fixtures, independent bank/QR and emission graders, arithmetic probes and field-map builder. It needs the local Rust toolchain on PATH and temporary space for five stereo traces. Each process reuses its graded reference across reads, then checks the supplied five sections and the trace bytes in the inspected run. Schema 3 continues to bind the receipt, provenance, source inputs, child ownership and artifact inventory. [Required result inventory](I1_ACCEPTANCE_MATRIX.md#stage-084-prepared-storage-and-dependent-results) · [Stage handoff](status/STAGE_08_4_I1_FINAL_CLOSURE.md)
+
+## Stage 09 isolated production I1
+
+The following entry runs the actual Rust I1 module using injected controls. Run it from the repository root with the configured native host and Release plugin. The parent retains each child's receipt and completes the independent measurements even when a numerical gate fails. Its `qualification` child runs the complete frozen differential once. Timing uses seven concurrent rate workers. Each of the 420 rate/block/activity cells runs for at least 60 seconds of wall time, followed by a separate ten-minute stress run.
+
+```sh
+export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"
+export ELECTROBOW_VALIDATION_OUT=build/stage-09/final
+cargo build --release --manifest-path tools/validation-rs/Cargo.toml --locked --offline
+v=tools/validation-rs/target/release/electrobow-validation
+sandbox-exec -f build/review-v1/no-python.sb "$v" i1-production-qualification build/validation-migration/reference
+sandbox-exec -f build/review-v1/no-python.sb "$v" inspect i1-production-qualification
+```
+
+Focused entries use the `i1-production-` prefix followed by `numerics`, `controls`, `mutants`, `memory`, `audio`, `denormal`, `timing` or `stress`. Look for `components.json` and `joined.json` inside a failed numerical run. The latter identifies the first differing capture target, wet sample, product and mix. Timing miss files consist of pairs of little-endian u64 values giving the first host tick of the callback and measured nanoseconds. Quantiles use the reported bin width. The parent inventory records run-local status for each child. [Stage 09 submission](status/STAGE_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-28 · Stage 09 submits isolated production I1 with qualification held
+
+Implemented bounded production capture, four correction paths, moving-phase statistics and the isolated same-call stereo output at `9fd6aee`. Prepared payload and the measured live heap counts meet their ceilings. The independent full-window signed product differs at host tick 4383. The frozen qualification passed. The 420-cell production timing matrix recorded 158,500 deadline misses and two moving-stereo p99.9 failures. The 600-second stress test counted seven more misses with zero live heap operations. The stage remains open for independent Review 9. [Stage 09 measurements](STAGE_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)
+
 ## 2026-11-28 · Review 8.4 authorizes private isolated Rust I1
 
 Closed R82-3 and R82-4 on `38077d1..9bff23e`, with executable source `bd7ba6d`. The prepared exact interval occupies one shared eight-aligned word. The proposed payload peaks at 60,944 analysis/control bytes and 717,392 total bytes. Both corrected readers reject the coherently rehashed null joined result at the required section and accept the valid optional null observations. Fresh focused checks passed and the matched complete Rust receipt `run-hrcN70` reinspected. R82-1, R82-2 and R82-5 remain closed. Private isolated production Rust I1 may proceed under the existing numerical, memory, heap, partition, denormal and timing exit criteria. Downstream gates retain their existing scope. [Independent review](REVIEW_08_4_I1_FINAL_CLOSURE.md)

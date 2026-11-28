@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-11-28 · Stage 09 submits isolated production I1 with qualification held
+
+Submit the private isolated implementation at `9fd6aee` with the exact signed-output and real-time gates enforced. The first published coefficient difference propagates to a binary64 product and cache discrepancy. The two B=17 moving-stereo percentile failures independently hold the timing gate. Independent Review 9 owns the disposition. [Stage 09 measurements](STAGE_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)
+
 ## 2026-11-28 · Authorize private isolated production Rust I1
 
 Accept the prepared acquisition expiry owner and strict required contract ingestion. Close R82-3 and R82-4 and retain Review 8.3's closures of R82-1, R82-2 and R82-5. Proceed with private isolated Rust I1 under injected controls and retain Review 8.2 and 8.3's numerical equivalence, actual memory, zero heap activity, partition, denormal and real-time callback criteria. Baseline injected S4a retains its independent authorization. Controlled recordings, owner listening, final A2, live controller integration, supported S5 and release retain their separate gates. [Review 8.4 decision](REVIEW_08_4_I1_FINAL_CLOSURE.md#authorized-implementation-and-remaining-gates)

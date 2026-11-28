@@ -93,3 +93,7 @@ R82-4 requires all five sections from the corrected contract producer at every d
 | `layout` object | Complete rate grid with exact expiry counts, maximum and field map, epoch and temporary-local layouts. Keep explicit nulls for unavailable measured stack and allocator overhead. |
 
 On a copied passed run, replace only `results.joined` with null and update the evidence digest in both receipt copies. Both public inspection and active I1 ingestion must reject at the required section. Require the unchanged positive control, missing/wrong-type/empty/incomplete section controls and a coherently rehashed altered trace. [Public reader](../../tools/validation-rs/src/publication.rs) · [Permanent controls](../../tools/validation-rs/tests/publication.rs)
+
+## Stage 09 production implementation
+
+The isolated Rust replay compares the actual guide commit, O2 returns, bank, packed moments, trials, capture support, signed product, binary64 A4, converted sample and fault cache with the existing authorities. The production exit requires successful numerical, resource, mutation, audio, historical and real-time children of the same run. Review 9 retains the exact-word failure beginning at tick 4383, 158,500 observed callback misses and the two B=17 moving p99.9 failures. All 108 stationary rows, both sets of 700 moving cells and the complete frozen qualification passed. [Measured submission](status/STAGE_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)
