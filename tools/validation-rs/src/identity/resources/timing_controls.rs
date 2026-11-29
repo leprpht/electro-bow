@@ -225,6 +225,12 @@ pub(in crate::identity) fn run() -> Result<Value> {
     record[0]["disposition"] = json!("unresolved");
     evidence::atomic(&path, &record)?;
     inspect(dir, "i1-production-stress", &stress)?;
+    let mut disjoint = stress.clone();
+    disjoint["rows"][0]["clock_span_ns"] = json!([600_000_000_001u64, 1_200_000_000_001u64]);
+    reject(
+        inspect(dir, "i1-production-stress", &disjoint),
+        "shared stress clock interval",
+    )?;
     // A high wall duration with an inconclusive CPU bracket in the mandatory
     // B=17 slot must fail even alongside a correctly reported diagnostic miss.
     let mut mandatory: Miss = serde_json::from_value(record[0].clone())?;

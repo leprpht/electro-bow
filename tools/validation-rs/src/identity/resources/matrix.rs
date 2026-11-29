@@ -403,6 +403,12 @@ fn cell(dir: &Path, rate: u32, b: usize, a: &str, seconds: u64) -> Result<Row> {
     } else {
         Vec::new()
     };
+    #[cfg(target_os = "macos")]
+    let trace = if seconds == 3 && b >= 16 {
+        super::trace::start(dir, rate, b, a)?
+    } else {
+        None
+    };
     let start = wall_ns();
     while wall_ns() - start < seconds * 1_000_000_000 {
         if !banks {
@@ -439,6 +445,10 @@ fn cell(dir: &Path, rate: u32, b: usize, a: &str, seconds: u64) -> Result<Row> {
         tick += b as u64;
     }
     let end = wall_ns();
+    #[cfg(target_os = "macos")]
+    if let Some(trace) = trace {
+        trace.finish()?;
+    }
     batch.row.clock_span_ns = [start, end];
     batch.row.elapsed_ns = end - start;
     batch.row.end_tick = if banks { tick } else { s.clock.tick };
@@ -642,6 +652,11 @@ pub(in crate::identity) fn validate(suite: &str, v: &Value, dir: &Path) -> Resul
         "rate/block/activity timing inventory",
     )?;
     if stress {
+        ensure(
+            rows.iter()
+                .all(|row| row.clock_span_ns == rows[0].clock_span_ns),
+            "shared stress clock interval",
+        )?;
         let blocks = v["blocks"].as_u64().ok_or("stress callbacks")?;
         let cycles = blocks / 5;
         let remainder = (blocks % 5) as usize;

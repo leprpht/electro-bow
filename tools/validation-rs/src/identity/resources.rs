@@ -284,6 +284,8 @@ mod collisions;
 mod distribution;
 pub(super) mod matrix;
 pub(super) mod timing_controls;
+#[cfg(target_os = "macos")]
+mod trace;
 pub fn timing(dir: &Path) -> Result<Value> {
     matrix::run(dir)
 }
