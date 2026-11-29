@@ -1,8 +1,12 @@
 # I1 offline acceptance matrix · submission for Review 8
 
+## 1.7.0 live evidence
+
+The production controller supplies actual capture tokens, bounded receipts, hold/release revocation and per-lane fault retirement. The local run includes integrated allocation counts, recorded DI, separate-epoch gestures and packaged callback costs. The controlled-source recognition, retained isolated real-time policy and full rate/block matrix still require their original evidence or an explicit owner disposition. [Stage 11–12](status/STAGE_11_12_INTEGRATED_ENGINE.md) · [Current gates](status/ELECTROBOW_1_7_0_RELEASE_READINESS.md)
+
 Rust provides the authoritative validation commands. Review 8.2 governs DSP qualification and stage authorizations. [Qualification commands](VALIDATION_RUST_GUIDE.md#qualification-commands) · [Equivalence matrix](VALIDATION_RUST_EQUIVALENCE_MATRIX.md) · [Review 8.2 authorization](status/REVIEW_08_2_I1_STREAMING_QUALIFICATION.md#final-authorization)
 
-Frozen before corrected-output scoring. Distances and events below apply to binary64 before direct, E, Out or protection. All measurements keep individual failures. Synthetic controls exercise a mechanism. Independent natural identity and V22 remain separate decisions.
+Frozen before corrected-output scoring. The original identity distances and events use binary64 before direct, E, Out or protection. Stage 08.3 also grades the emitted pre-link conversion. All measurements keep individual failures. Synthetic controls exercise a mechanism. Independent natural identity and V22 remain separate decisions.
 
 | Case inventory | Drive and schedule | Reference, tap, window and decision |
 |---|---|---|
@@ -64,3 +68,65 @@ The historical exit reconstructs the reports and engineering artifacts in a fres
 Apply the registered seven-rate vibrato cell thresholds also to actual automated wet minus its own returned q. Use the frozen stationary off correction reference at the same rate. In the veto fixture require nonzero actual correction RMS above 0.0001 FS in [2.5,3) s, and an exact-neutral interval during outage. Constant off/factory/full delivery must equal its matching sentinel bit for bit from identical reset. Require an independently realized fourth bank on its actual q, depths and coefficient sequence. Compare sample correction and wet within 2e-11 FS, packed normalized moments and direct QR energies within 2e-11 FS², fitted coefficients within 2e-10, and slew within 2e-12. Require identical window and trial indices, selected grid index, conditioning and realized classifications even at a threshold. Inclusive comparisons admit equality. Examine every grid entry in descending order and retain the first pass, conditional on passing zero and the two-window recovery rule.
 
 Grade the complete exit against the joined physical commit clock, exact expired and malformed frames, packed/direct QR comparison, all 17 trial positions, four independent bank and wet trajectories, and the signed cache product on both stereo lanes. Use fresh sample/report replay as an additional check. A source mutant must execute its targeted producer, enter the ordinary qualification predicate and publish an unsuccessful run with the registered failure. Compile errors, unrelated exceptions and an unexpected surviving mutant fail the mutation suite. Keep the 108 stationary rows, original M5, nine historical failures, all seven moving rates, engineering/listening gains and V17–V22 gates. [Rust qualification entry](VALIDATION_RUST_GUIDE.md#qualification-commands) · [Historical qualification entry](../../tools/validation/i1_qualification.py) · [Historical source mutations](../../tools/validation/i1_mutants.py)
+
+## Stage 08.3 corrected candidate
+
+| Finding | Acceptance at the producing boundary |
+|---|---|
+| R82-1 | Grade both emitted lanes against the independently evolved bank and full-window QR wet, authoritative E, signed gain, Character and direct. Require exact live product, converted A4, cache and current-control fade samples through reset, replacement and fresh acquisition. The coherent half-product must fail the product predicate in the complete exit. |
+| R82-2 | Start from a measured full permission. Require exact zero on decrement N, original q bits on all four paths and bounded adjacent steps. Test all seven rates, uneven rates, interrupted non-grid origins, reversal and recovery. The compiled accumulating recurrence must fail the exact endpoint predicate. |
+| R82-3 | Enumerate both sides of every decimation boundary. Check the concrete epoch and disjoint named arena fields against the two original byte ceilings. Count stack and allocation overhead separately. |
+| R82-4 | Bind the aggregate to strict run-local receipts and validate dependent payloads. Reject malformed/nonfinite/overflowing numbers, duplicate keys, wrong required types and altered artifacts. Optional null measurements remain valid. |
+| R82-5 | Inject NaN, infinity and maximum binary64 into stored phase on a committed stereo tick. Require PHASE, one invalidation, immediate cached decrement and continuing peer. Retain ordinary finite-rank veto. |
+| Equivalence | Continue the entire frozen comparison, including the historical misses and half-product. Independently grade the corrected permission and normalized wet at every stationary and moving tick. Preserve the frozen bank, physical and scheduled decision words. |
+
+The complete exit includes the standalone corrected contract, stationary and moving producers, registered joined-motion witness, compiled source mutations and frozen comparisons. [Qualification guide](VALIDATION_RUST_GUIDE.md) · [Review submission](status/STAGE_08_3_I1_CONTRACT_CLOSURE.md)
+
+## Stage 08.4 prepared storage and dependent results
+
+R82-3 requires a shared, immutable, eight-aligned `u64` acquisition expiry interval. Grade its field offset at each scanned rate, the exact counts 5,760 / 23,040 / 3,842 at 48,000 / 192,000 / 32,008.333333333336 Hz, and the existing pick-relative expiry and priority witnesses. Require a maximum of 60,944 analysis/control bytes and 717,392 total bytes immediately below 192 kHz. The ceilings remain 65,536 and 838,860 bytes. [Prepared layout](../../tools/validation-rs/src/identity/layout/prepared.rs)
+
+R82-4 requires all five sections from the corrected contract producer at every dependent read. The reader grades each complete section and the five run-local traces against a fresh fixture replay.
+
+| Required section | Required inventory and dispositions |
+|---|---|
+| `joined` object | The 20 ordered columns and five cases (ordinary, stored-max, stored-nan, stored-infinity, transport). Check lane, tick count, normalized error, 20-word witness and applicable detection commit with all physical words, four q values and depth. Bind each named stereo trace to the independently graded emission. Ordinary has null damaged lane and detection commit. |
+| `withdrawal` array | Ten registered rates. Check revocation, increments, first exact neutral, original q, four endpoint bit patterns, adjacent-step bound and interrupted runs. |
+| `packed` array | Steady, bend, vibrato, max-retune, degenerate, threshold-low and threshold-high. Check moment error, ordinary rank veto where applicable, or rate, ratio, fit and residual errors, 17 trial decisions and realized disposition. |
+| `arithmetic` object | Closure, signed gain, phase classification and all 18 registered fault cases. Check each site, detection tick, commit count, previous E and product, terminal zero tick and fresh epoch. |
+| `layout` object | Complete rate grid with exact expiry counts, maximum and field map, epoch and temporary-local layouts. Keep explicit nulls for unavailable measured stack and allocator overhead. |
+
+On a copied passed run, replace only `results.joined` with null and update the evidence digest in both receipt copies. Both public inspection and active I1 ingestion must reject at the required section. Require the unchanged positive control, missing/wrong-type/empty/incomplete section controls and a coherently rehashed altered trace. [Public reader](../../tools/validation-rs/src/publication.rs) · [Permanent controls](../../tools/validation-rs/tests/publication.rs)
+
+## Stage 09 production implementation
+
+The isolated Rust replay compares the actual guide commit, O2 returns, bank, packed moments, trials, capture support, signed product, binary64 A4, converted sample and fault cache with the existing authorities. The production exit requires successful numerical, resource, mutation, audio, historical and real-time children of the same run. Review 9 retains the exact-word failure beginning at tick 4383, 158,500 observed callback misses and the two B=17 moving p99.9 failures. All 108 stationary rows, both sets of 700 moving cells and the complete frozen qualification passed. [Measured submission](status/STAGE_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)
+
+## Stage 09.1 private production remediation
+
+| Boundary | Required measurement |
+|---|---|
+| Capture and bank | Compare the stamped publication, held owner, snapshot, all dB words and linear targets against independently accumulated chronological moments. Keep the full-window feature/wet tolerance and independent bank/QR gates. |
+| Delivery | Five 18,500-tick stereo fixtures require exact chronological signed wet, P, A4, f32 and preceding-cache words, including retirement, fade, reset and reacquisition. Retain the full-window diagnostics at ticks 2639 and 4383. |
+| Reset | Left 100 survives as the source serial floor across reset. Reject 1, duplicate 100 and a stale-generation 101. Accept current-generation 101. Right 7→8 proceeds independently. |
+| Callback and stress | Shared producer and schema 3 inspection rules reconstruct nearest-rank quantiles and exact means from nanosecond frequencies. Reconcile host ticks, callbacks, sample counts, elapsed time, stress event counts and every missed deadline. Keep unresolved misses open. Run six short representative cells before the 420 × 60 s matrix and ten-minute stress exit. |
+| Defective behavior | Retain the twelve established compiled controls and add reassociated projection moment and reset-cleared serial. The strict dependent timing reader must reject failed percentile, mean, histogram, record inventory, attribution and stress event substitutions. |
+
+### Stage 09.2 private real-time experiment
+
+| Predicate | Stage 09.2 check |
+|---|---|
+| FIR words, ownership and latency | Compare every emitted word to the full direct FIR on two lanes, across the qualification rates, uneven rates, decimation boundaries, wraps, warm-up and reset. Check the peer's staged target through lane reset and wet retirement. |
+| A2 lag semantics | Compare every rolling difference, normalized word and rebase cursor to a zero-filled scalar history across warm-up, rebase rotation, wrap and reset. |
+| Public stress miss context | Accept the unmodified schema 3 witness at tick 208. Reject the rehashed 255 masks with reset, an off-position tick and in-range false event fields. Replay the registered workload in the shared grader. |
+| Worst one-sample callback | Retain 5.208333 µs at 192 kHz, T−1 costs, raw misses and conservative scheduler correlation. Run the 420 sustained cells and ten-minute stress only after the short gate passes. |
+
+R9-2 remains open for independent review. [Stage 09.2 measurements and receipt inventory](status/STAGE_09_2_I1_REALTIME_CLOSURE.md)
+
+## Stage 09.3 approved production exit
+
+The owner-approved timing scope supersedes the historical timing rows above. The 21 three-second probes cover moving 176.4/192 kHz at 17 frames, moving 192 kHz at 64, 192 kHz active/replacement at one frame and 192 kHz collision at every size 1…16. Require all four mandatory probes to pass and all diagnostic rows to pass evidence and functional checks. The sustained exit includes 378 mandatory regular cells, 42 diagnostic B=1 cells and one mandatory 192 kHz/B=16 collision cell, each ≥60 s. The separate 48 kHz mixed stress exit runs ≥600 s. Require zero unresolved mandatory misses, strict existing percentile/mean limits and subnormal/silence median ≤2 including B=1. Verify direct FIR words, chronological delivery, lag state, memory, lifecycle and faults at all partitions. [Owner decision](status/DECISION_LOG.md) · [Stage 09.3](status/STAGE_09_3_I1_FINAL_QUALIFICATION.md)
+
+## Owner deferral for independent Stage 10
+
+Keep the Review 9.4 DSP baseline and numerical evidence frozen. The actual B≥16 timing envelope, 32–192 kHz and B=1…15 functional support, historical timing failures, 421 sustained cells, continuous 600-second mixed stress and passing production parent retain their dispositions. The owner authorized independent A2 development while this gate stays open. [Stage 10 handoff](status/STAGE_10_FINAL_A2_IMPLEMENTATION.md)

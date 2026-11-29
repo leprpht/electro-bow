@@ -1,10 +1,6 @@
 # ElectroBow
 
-ElectroBow is a zero-latency mono/stereo timbral instrument that runs as a VST3
-guitar effect. A pick, bend or whole chord excites eight short resonances. The
-two rows of resonances give the sound a hollow, vowel-like color. Bow Character
-brings that body forward, while Spectral Movement moves between the rows.
-[Architecture and measurements](docs/timbral-instrument.md)
+ElectroBow is a mono/stereo VST3 guitar effect. Play a single note to drive a modeled bowed string, then bend, slide or add vibrato to change its pitch. Each input channel has its own string. The Attack-shaped guitar stays audible while the engine acquires a note. The 1.7.0 local build and its listening examples are documented in the [release-readiness assessment](docs/implementation/status/ELECTROBOW_1_7_0_RELEASE_READINESS.md).
 
 ## Requirements
 
@@ -186,18 +182,18 @@ The six faceplate dials support host automation. New instances open with all poi
 
 | Dial | Audio response |
 | --- | --- |
-| Attack | Sets the swell feeding both the direct sound and the resonances, from 0 to 500 ms. Noon is 50 ms. Short settings preserve more of a muted pick. |
-| Bow Character | Brings the resonant body forward. At zero you hear the input with the selected Attack. At full depth some direct sound still carries pitches between resonances. |
+| Attack | Shapes the direct pick and the rise of the bowed sound. The range is 0–500 ms and the default is 50 ms. |
+| Bow Character | Blends from the shaped guitar to the modeled pickup as the bowed note acquires and sustains. |
 | Out | Trims the result before stereo-linked peak protection. Full left mutes, noon is unity, and full right adds 6.02 dB. |
-| Noise | Uses the low strings' signal to excite grain in the upper resonances. A silent channel stays silent. |
-| Saturation | Rounds the two middle bands driving the body. The response grows with playing level. |
-| Spectral Movement | Sets the depth of a 0.57 Hz movement between the two sets of resonances. Both stereo channels share the motion. |
+| Noise | Adds a bounded amount of the string’s high-frequency pickup detail. |
+| Saturation | Adjusts modeled bow pressure along with input dynamics and brightness. |
+| Spectral Movement | Adjusts how quickly the timbre follows changes in the source harmonics while pitch support is available. |
 
 Drag vertically to turn a dial, hold Shift for finer changes, or use the arrow,
 Home, and End keys. Hover or focus a dial to read its value in milliseconds,
 percent, or dB. Double-click restores its factory setting.
 
-The six faceplate dials keep their VST3 parameter IDs. The plugin reads v1–v4
+The six faceplate dials keep their VST3 parameter IDs. The plugin reads v1–v5
 sessions and restores the surviving dial values into the redesigned instrument.
 Sessions predating the texture dials start with the three depths at zero and Out
 at unity. The five former host-only parameters, including Sustain, are retired.

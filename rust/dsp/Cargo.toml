@@ -1,9 +1,12 @@
 [package]
 name = "electrobow-dsp"
-version = "0.1.0"
+version = "1.7.0"
 edition = "2024"
 publish = false
 
 [lib]
 name = "electrobow_dsp"
 crate-type = ["staticlib", "rlib"]
+
+[features]
+i1-replay = []

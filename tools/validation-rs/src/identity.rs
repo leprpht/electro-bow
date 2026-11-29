@@ -1,8 +1,11 @@
 //! Offline four-path independent correction bank. State belongs to one launch epoch.
 pub mod artifacts;
+mod candidate;
 pub mod capture;
+mod chronological;
 pub mod clock;
 pub mod deadlines;
+mod delivery;
 pub mod epoch;
 pub mod evidence_controls;
 pub mod integrity;
@@ -282,3 +285,6 @@ pub fn compare(root: &Path) -> Result<Value> {
     ensure(expected.is_empty(), "missing I1 bank case")?;
     Ok(json!({"cases":rows,"reference_manifest":evidence::digest(&manifest)?}))
 }
+
+pub mod production;
+pub mod resources;

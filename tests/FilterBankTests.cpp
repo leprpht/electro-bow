@@ -323,9 +323,11 @@ void testProcessor() {
         layout.outputBuses.set(0, juce::AudioChannelSet::canonicalChannelSet(channels));
         require(processor.setBusesLayout(layout), "mono/stereo bus layout");
         for (double rate : {8000.0, 44100.0, 48000.0, 96000.0, 192000.0}) {
+            processor.setRateAndBufferSizeDetails(rate, 64);
             processor.prepareToPlay(rate, 64);
-            require(processor.getLatencySamples() == 0 && processor.getTailLengthSeconds() >= 0.1 &&
-                        processor.getTailLengthSeconds() < 1.0,
+            require(processor.getLatencySamples() == 0 &&
+                        processor.getTailLengthSeconds() ==
+                            (rate >= 32000.0 ? 1.25 : std::max(0.30, 1200.0 / rate)),
                     "zero latency and finite body decay allowance");
             for (int size : {0, 1, 17, 64, 127, 512, 4097}) {
                 const auto original = makeSignal(size);
@@ -360,8 +362,8 @@ void testProcessor() {
         processor.processBlock(buffer, midi);
         require(std::abs(buffer.getSample(1, 9000) - 0.25f) < 2e-7f,
                 "unknown and offline block hints preserve the final chunk");
-        for (double invalidRate :
-             {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::max()}) {
+        for (double invalidRate : {std::numeric_limits<double>::quiet_NaN(), 0x1.2cp-1014,
+                                   std::numeric_limits<double>::max()}) {
             processor.setRateAndBufferSizeDetails(invalidRate, 64);
             processor.prepareToPlay(invalidRate, 64);
             buffer.setSample(1, 0, 0.5f);

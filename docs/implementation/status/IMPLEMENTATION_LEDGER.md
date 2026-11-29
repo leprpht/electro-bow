@@ -1,5 +1,79 @@
 # Implementation ledger
 
+## 2026-11-29 · Independent integrated 1.7.0 review
+
+Reviewed the final production source at `eeb8a93` and the local universal VST3 from review entry `558d667`. R10-1 and R10-2 close. Fresh live, acoustic, memory, native and extracted-package checks support owner audition on the tested local Mac at conventional settings. Practical performance fails the actual-B≥16 policy at 192 kHz/B=16 and B=17 in both sessions. The existing macOS package CI runs fail against the new image, and the integrated stress reader accepts a rehashed impossible lifecycle and miss inventory. The 600-second packaged timing run itself reconciles to zero misses, with same-session heap and lifecycle instrumentation outstanding. Isolated I1 qualification, the remaining integrated rows, controlled recognition and V22 remain open. Require one focused correction assignment before public release. [Independent review](REVIEW_ELECTROBOW_1_7_0_RELEASE_READINESS.md)
+
+## 2026-11-29 · Local ElectroBow 1.7.0 candidate
+
+Closed the two Review 10 corrections locally, shared the exact analysis histories, integrated the supported-rate physical path, preserved the legacy ABI and built a universal macOS VST3. Captured real callback timing, allocation observations and common-gain DI audition files. The owner will conduct the comprehensive independent review. [A2 closure](STAGE_10_1_A2_CLOSURE.md) · [Integrated implementation](STAGE_11_12_INTEGRATED_ENGINE.md) · [Readiness and unresolved gates](ELECTROBOW_1_7_0_RELEASE_READINESS.md)
+
+## 2026-11-29 · Review 10 withholds final A2 qualification
+
+Independent replay reproduced the frozen historical octave failures and verified that the final selector repairs them with full labeled coverage. Both start and follow accepted 120,421/120,421 eligible labeled stationary, harmonic, onset and counterexample hops with zero gross errors. Expressive, exact-clock, lifecycle and zero-live-heap checks passed. A pure 7560 Hz stop-band tone at 48 kHz produced 440 Hz starter and follow evidence on 30/30 hops at .03 FS peak. Public inspection also accepted impossible clock fields and omitted resource evidence in coherently rehashed controls. Keep the selected algorithm for the focused R10-1 source-band and R10-2 evidence corrections. Stage 11 live A2 consumption remains held. I1 timing remains deferred. [Independent Review 10](REVIEW_10_FINAL_A2_IMPLEMENTATION.md)
+
+## 2026-11-29 · Stage 10 private A2 submitted for independent review
+
+The new Rust selector uses fractional period residuals and a windowed fundamental projection. The frozen comparison retains 40,350 historical rows. The separate replay grades 13,450 acquisition/follow results and includes direct-oracle, expressive, DI, allocation, timing and lifecycle evidence. Review owns the close-unison limitation and Stage 11 disposition. [Stage 10 handoff](STAGE_10_FINAL_A2_IMPLEMENTATION.md)
+
+## 2026-11-29 · Review 9.4 closes the shared interval finding and retains the I1 hold
+
+Independent public inspection reproduced the old disjoint-span acceptance, rejected the same rehashed receipt with the corrected runner and accepted the unchanged mixed control. Both 21-row probes failed mandatory timing. The baseline exceeded the 192 kHz/B=17 percentile and retained three unresolved misses. Same-session trace reconstruction established four running-time overruns under the recorded conditions and left two traced misses unresolved. The production parent remains failed, with 0 of 421 matching sustained cells and 0 of 600 mixed stress seconds. R9-2 remains open. [Independent Review 9.4](REVIEW_09_4_I1_CONTROLLED_QUALIFICATION.md)
+
+## 2026-11-29 · Stage 09.4 controlled I1 measurements
+
+The public stress inspector rejected the rehashed disjoint B=64 clock pair and accepted the original mixed receipt. Both 21-row probes retained every diagnostic and mandatory miss. The untraced 192 kHz/B=17 moving p99.9 was 72.875 µs against 44.271 µs. Same-session scheduler correlation of the traced probe's nine thread-clock ambiguities established three sufficient non-running contributions and four running-time overruns. Two callbacks remain unresolved. Both long exits remain gated pending independent Review 9.4. [Controlled qualification](STAGE_09_4_I1_CONTROLLED_QUALIFICATION.md)
+
+## 2026-11-29 · Review 9.3 withholds isolated production I1 qualification
+
+The independent replay of the selected Release runner reproduced all 185,000 exact lane samples. Under the owner-approved actual B≥16 envelope, it recorded four unresolved mandatory misses across 176.4 and 192 kHz/B=17 moving and 192 kHz/B=16 collision. The submission also exceeded the 192 kHz/B=17 p99.9 limit. Both long children remain deferred. A rehashed synthetic stress receipt with disjoint absolute intervals passed inspection. R9-2 performance remains open. R9-1, R9-3 and timing-event context remain closed. [Independent Review 9.3](REVIEW_09_3_I1_FINAL_QUALIFICATION.md)
+
+## 2026-11-29 · Stage 09.3 submits the selected I1 under the approved envelope
+
+At executable revision `8c9e34c`, direct FIR and localized lag maintenance passed exact chronological delivery, independent references, lifecycle, partition, resource, compiled defect and frozen qualification checks. The stream recovered 1,056 inline bytes, with 61,024 bytes analysis/control, 679,968 bytes total and 0/0/0 live heap operations. All 21 short timing rows completed. The mandatory 192 kHz/B=17 moving p99.9 was 46.791 µs against a strict 44.271 µs limit. Two B=17 moving misses and one B=16 collision miss remain unresolved. The failed probe retains 25 digest-bound artifacts. The parent deferred 421 sustained cells and ten-minute stress. Private production I1 remains unqualified pending independent Review 9.3. [Submission](STAGE_09_3_I1_FINAL_QUALIFICATION.md)
+
+## 2026-11-29 · Review 9.2 closes timing-context inspection and retains the performance hold
+
+Reviewed entry `97d2146`, executable `237b14a` and handoff `4a77142`. Reproduced 116,212 identical FIR words at 65 rates, the exact 185,000-sample joined replay and the rehashed public stress controls. R9-1 and R9-3 stay closed. R9-2 timing-context inspection closes. At 192 kHz/B=1, tick 20561 ran for 7.167 µs on a performance core with a 6.650 µs conservative lower bound against 5.208333 µs. The short probe failed with 4,786 unresolved misses and both sustained children remain deferred. Recommend retaining the localized lag change and direct FIR. The B≥16 timing envelope requires explicit owner approval. Private I1 remains unqualified and shipping integration remains gated. Baseline injected S4a and the independent final-A2 blocker retain their dispositions. [Independent review](REVIEW_09_2_I1_REALTIME_CLOSURE.md)
+
+## 2026-11-29 · Stage 09.2 submits bounded FIR and callback-context evidence
+
+At executable revision `237b14a`, the two private lane-local FIR stages preserve all 116,212 words in the direct entry comparison and all 185,000 joined lane samples. Prepared analysis/control grew by 1,056 bytes to 62,080. Total peak was 681,024 bytes with zero live heap operations. Actual replay rejects both the Review 9.1 impossible context and in-range false flags at public inspection. Localized A2 rolling/rebase changes reduced the observed dual-close median. The scheduler trace still includes performance-core overruns at the A2 hop, dual closure and pre-emission ticks. The submission retains the R9-2 hold and the existing downstream gates. [Stage 09.2 evidence](STAGE_09_2_I1_REALTIME_CLOSURE.md)
+
+## 2026-11-29 · Review 9.1 closes capture and reset, retains the real-time hold
+
+Reviewed executable revision `f91b6c0` and handoff `192c23d`. The original runner reproduced the tick-2639 coefficient and tick-4383 product witnesses. The corrected runner passed all five exact chronological stereo fixtures and the per-lane serial reset sequence. The frozen qualification, prepared resource limits, live heap, denormal, compiled defect and shipping regressions passed. The fresh short timing probe retained 6,383 unresolved misses, and separate kernel trace evidence shows 24 one-sample callbacks whose running time exceeded the deadline after uncertainty. Shared timing inspection accepted a coherently rehashed stress miss with impossible event context. Both sustained timing children were deferred. R9-1 and R9-3 close. R9-2 and private isolated production qualification remain open. [Independent review](REVIEW_09_1_I1_PRODUCTION_REMEDIATION.md)
+
+## 2026-11-29 · Stage 09.1 submits focused private I1 remediation
+
+At executable revision `f91b6c0`, all 185,000 joined lane samples meet the chronological binary64 capture and delivery checks. The pre-window DC reference retains the original 1.125e−15 FS wet-error bound and zero converted-word differences. The prepared lane preserves its accepted source serial through reset. Fourteen compiled defects and six timing evidence substitutions reached their behavioral rejection boundaries. The optimized FIR, lag and bank computations preserve the prepared payload and live heap counts. The complete frozen qualification passed. Both short B=17 probes met their percentile limits, but 3,865 one-sample misses remained unresolved in the submitted probe. A separate scheduler trace found 24 callbacks with traced running time above deadline. The real-time gate remains open. [Stage 09.1 handoff and receipts](STAGE_09_1_I1_PRODUCTION_REMEDIATION.md)
+
+## 2026-11-28 · Review 9 withholds isolated production Rust I1 qualification
+
+Reviewed executable source `9fd6aee` and handoff `a4d7d36` against the clean Review 8.4 entry. The fresh joined replay reproduced the first binary64 P/A4/cache mismatch at tick 4383. All 185,000 converted samples matched. The timing matrix failed two moving-stereo percentile limits and recorded 158,500 misses. Stress recorded seven further misses, and independent 192 kHz reruns confirmed missed wall deadlines. A separate reset probe confirmed that production accepts a smaller acquisition serial in the new generation, contrary to the monotone source-serial contract. Prepared memory, measured heap, partition, denormal, compiled defect and frozen/shipping regression evidence retain their observed passes. Continue focused private remediation of R9-1 through R9-3. Baseline injected S4a and the existing downstream gates retain their scope. [Independent review](REVIEW_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)
+
+## 2026-11-28 · Stage 09 submits isolated production I1 with qualification held
+
+Implemented bounded production capture, four correction paths, moving-phase statistics and the isolated same-call stereo output at `9fd6aee`. Prepared payload and the measured live heap counts meet their ceilings. The independent full-window signed product differs at host tick 4383. The frozen qualification passed. The 420-cell production timing matrix recorded 158,500 deadline misses and two moving-stereo p99.9 failures. The 600-second stress test counted seven more misses with zero live heap operations. The stage remains open for independent Review 9. [Stage 09 measurements](STAGE_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)
+
+## 2026-11-28 · Review 8.4 authorizes private isolated Rust I1
+
+Closed R82-3 and R82-4 on `38077d1..9bff23e`, with executable source `bd7ba6d`. The prepared exact interval occupies one shared eight-aligned word. The proposed payload peaks at 60,944 analysis/control bytes and 717,392 total bytes. Both corrected readers reject the coherently rehashed null joined result at the required section and accept the valid optional null observations. Fresh focused checks passed and the matched complete Rust receipt `run-hrcN70` reinspected. R82-1, R82-2 and R82-5 remain closed. Private isolated production Rust I1 may proceed under the existing numerical, memory, heap, partition, denormal and timing exit criteria. Downstream gates retain their existing scope. [Independent review](REVIEW_08_4_I1_FINAL_CLOSURE.md)
+
+## 2026-11-28 · Stage 08.4 submits the two remaining I1 corrections
+
+At `bd7ba6d` the prepared pending-expiry interval occupies one shared, eight-aligned u64. Exact preparation gives 5,760 ticks at 48 kHz, 23,040 at 192 kHz and 3,842 at the uneven boundary. The largest field map uses 60,944 analysis/control bytes and 717,392 total. Schema 3 ingestion grades all five corrected contract sections and their run-local stereo traces. Both CLI readers reject the coherently rehashed null joined section and accept the unchanged optional null measurements. The single Python-blocked frozen qualification passed 44 producers and 14 comparisons with zero unresolved artifacts. Independent Review 8.4 owns isolated Rust I1 authorization. [Handoff and evidence](STAGE_08_4_I1_FINAL_CLOSURE.md)
+
+## 2026-11-28 · Review 8.3 closes three I1 findings and retains the implementation hold
+
+Reviewed `7de5fa4..c21a4f3`. The Rust producer emits the independently graded signed wet product and pre-link A4, rejects the coherent half-product, reaches exact neutral at tick 6119 in the original 48 kHz witness, and retires NaN, infinity and DBL_MAX at PHASE after both detection-tick commits. The late-neutral mutation rejects. All 108 stationary depth rows and 700 cells on each registered motion path passed. The nine historical unsafe outcomes retain their rejections.
+
+The proposed 60,936-byte analysis/control and 717,384-byte total maps fit their ceilings and lack a named owner for the exact prepared acquisition expiry interval. The strict reader rejects the historical malformed reports. A rehashed corrected contract report with required `results.joined` set to null still passes the active I1 evidence consumer. Close those two boundaries in one offline Rust revision before isolated I1. Baseline injected S4a retains its independent scope and the A2 and downstream qualification gates stand. [Independent review and receipts](REVIEW_08_3_I1_CONTRACT_CLOSURE.md)
+
+## 2026-11-28 · Stage 08.3 submits the offline I1 transaction for independent review
+
+At executable revision `eee1a09`, the offline Rust producer and independent bank/QR grader agree on the emitted signed product, pre-link A4, converted sample and previous finite cache. The compiled candidate meets exact withdrawal on all seven qualification rates and three uneven rates. Stored NaN, infinity and maximum finite phase retire at PHASE. The proposed named field layout requires 60,936 analysis/control bytes and 717,384 total prepared bytes. All 44 regression producers and 14 frozen comparisons passed, with zero unresolved artifact differences. Review 8.3 owns the next isolated implementation decision. [Handoff, mutation predicates and regression receipts](STAGE_08_3_I1_CONTRACT_CLOSURE.md)
+
 ## 2026-11-28 · Review V1.1 closes the Rust validation cutover
 
 Reviewed `3905767..dd13710`. The Stage 08 archive differs only by the authorized one-ULP gain, float64 preflight retains decoded identity and duplicate rejection, and coherent provenance and stale producer substitutions fail schema 3 inspection. Python-blocked O2 and complete frozen qualification exited 0 and passed receipt reinspection. All 43 regression producers and 14 frozen comparisons passed. Rust becomes authoritative for validation. Retain the existing Python and independent offline C++ files without parallel maintenance. Resume the narrow offline Review 8.2 remediation with all DSP and shipping boundaries preserved. [Independent closure and evidence](REVIEW_V1_1_RUST_VALIDATION_CLOSURE.md)

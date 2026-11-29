@@ -1,5 +1,9 @@
 # Proposed magnetic observation and acoustic output
 
+## 1.7.0 implementation disposition
+
+The production voice uses the signed-off A3 endpoint speed, pressure and M4 seed at launch, followed by the linear energy rise and smoothed live endpoint updates. In the integrated trial, the proposed G1 speed excursion changed the dominant harmonic by an octave on identifiable DI. The local candidate uses baseline A3 at this operating point. The G1 proposal below remains a separate calibration and review item. O1/O2/I1 arithmetic and V17 acceptance thresholds retain their published meanings. [Implementation and measurements](../implementation/status/STAGE_11_12_INTEGRATED_ENGINE.md)
+
 **Status, 27 November 2026.** The owner selected a pickup-led bowed electric guitar retaining incoming DI character. This is one proposed implementation for independent review. The approved [M1–M7](BOWED_STRING_MATHEMATICS.md) and [A1–A4](ELECTROBOW_TARGET_ARCHITECTURE.md) govern existing qualification. Geometry, bandwidth, feature compression and gesture durations below are reproducible engineering settings. Their perceptual calibration is open. [Measured evidence](../research/BOWED_TIMBRE_ACOUSTIC_RESEARCH.md) · [Source study](../research/GUITAR_TIMBRE_PRESERVATION.md)
 
 ## Signal flow and clocks

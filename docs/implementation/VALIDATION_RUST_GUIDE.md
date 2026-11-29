@@ -1,5 +1,9 @@
 # Rust validation guide
 
+## Reproducing the local 1.7.0 evidence
+
+Run `pitch-final`, `integrated-engine`, `integrated-acoustic`, `integrated-audition`, `integrated-package`, `integrated-performance` and `integrated-stress` individually with the Release validator. Use the same executable for `inspect SUITE`. Set `ELECTROBOW_VALIDATION_OUT` to a separate evidence root. The audition and package suites use the extracted universal bundle at `build/1.7.0/extracted/ElectroBow.vst3` and the native Release validation host. Timing uses the staged universal image with the same SHA-256. Audition and fallback comparison also require the saved 1.6.0 comparison bundle and the licensed fixture corpus. The timing suites are intended to run alone. Seven practical cells run at least one elapsed minute each, and mixed stress takes ten elapsed minutes. The reader reconstructs distributions and miss classifications from the retained cells. A failed timing receipt retains the measurements. After all nine qualified children exist at a common product and runner revision, run `inspect-candidate` on that evidence root. It rechecks the public receipts, image digests, stereo delivery and audition protection. It prints the aggregate and exits nonzero when a measured gate failed. [Revisions, paths and results](status/ELECTROBOW_1_7_0_RELEASE_READINESS.md)
+
 Run from the ElectroBow repository root. Install the toolchain in `rust-toolchain.toml`. The non-shipping workspace has its own lockfile. A fresh machine needs one dependency fetch.
 
 ```sh
@@ -47,7 +51,7 @@ Use `"$v" regression` for the fresh regression producers when the historical com
 | src/mutations.rs, contracts/ | Source edits, nominated first failures, historical state replay and fixture definitions |
 | reference/ | Entry-stack fixture extraction and compact canonical hashes. These programs execute only for historical comparisons. |
 
-The root production workspace and both CMake Cargo invocations continue to use the root lockfile. Production code has no dependency on the validation workspace. Processes running the existing Rust adapters own actual measurements. Oracle modules own expected values. The C++ epoch is the reviewed offline candidate. The full-window QR uses rectangular input samples. The independent Rust bank retains complex state separate from the epoch. The stationary grader receives the original converted M5 directly from the verified 30-column carrier. Four returned electrical paths enter the epoch, including the separately executed automated/factory path.
+The root production workspace and both CMake Cargo invocations continue to use the root lockfile. Production code has no dependency on the validation workspace. Processes running the existing Rust adapters own actual measurements. Oracle modules own expected values. The retained C++ epoch supplies the historical candidate. Stage 08.3 runs a separate corrected Rust epoch and emitted-output transaction. The full-window QR uses rectangular input samples. The independent Rust bank retains complex state separate from the epoch. The stationary grader receives the original converted M5 directly from the verified 30-column carrier. Four returned electrical paths enter the epoch, including the separately executed automated/factory path.
 
 ## Reproduction and results
 
@@ -67,12 +71,13 @@ The root production workspace and both CMake Cargo invocations continue to use t
 | Seven-rate motion and fourth-path delivery | `i1-motion` |
 | Packed fields, 13 fitted vectors and every scheduled trial vs QR | `i1-qr` |
 | Standalone bank, 17 little-endian f64 words in and six out per tick | `i1-bank-stream <rate>` |
-| Native build, CTest and macOS signature/19 ABI exports | `native` |
+| Native build, CTest and macOS signature, VST3 factory and 19 ABI exports | `native` |
 | Run contact/ring/utility differential against historical sample words | `compare [reference-dir]` |
 | All pitch rows or the original C++ four-path outputs | `pitch-compare [reference-dir]`, `i1-bank-compare [reference-dir]` |
 | Physical scoring and original SciPy instantaneous pitch comparison | `guide`, `guide-compare [reference-dir]` |
 | O2 acoustic windows, corners, matched WAV and listening ZIP, measured chirp and provenance negatives | `o2-acoustic`, `o2-acoustic-compare [reference-dir]`, `o2-sweep`, `o2-records` |
 | Stationary source publications, independent moving decisions and source mutants | `i1-capture`, `i1-motion`, `i1-path-mutants` |
+| Corrected stereo emitted A4, signed fade, permission deadlines, packed QR, fault probes and exact proposed layout | `i1-contract` |
 | Submitted and disputed prepared capacity, retained deadline and phase faults, surviving producer comparison | `i1-layout`, `i1-review82`, `signed-compare [reference-dir]` |
 | Controlled source inventory, preregistered calibration and withheld scoring | `recordings <manifest>`, `repeatability <manifest>`, `recording-controls` |
 | Actual late guide launch and all retained O1 descriptive measurements | `guide-negative`, `o1-compare [reference-dir]` after `o1-replay` |
@@ -80,7 +85,7 @@ The root production workspace and both CMake Cargo invocations continue to use t
 | Historical electrical measurements, lifecycle and timing batch/terminal differential | `o2-electrical-compare [reference-dir]` after the seven O2 producers |
 | Original acquisition clocks, publication vectors, collisions and expiry boundaries | `i1-clock`, `i1-clock-compare [reference-dir]`, `i1-events` |
 | Stationary sweeps and field-by-field comparison to the historical 36-case report | `i1-stationary-compare [reference-dir]` after `i1-stationary` |
-| Compile defective transactions and regrade altered reports and actual waveform data | `i1-transaction-mutants`, `i1-evidence` after its fourteen child measurements |
+| Compile defective transactions and regrade altered reports and actual waveform data | `i1-transaction-mutants`, `i1-evidence` after its fifteen child measurements |
 | Two independent lanes, signed delivery and M6 fault retirement | `i1-stereo` |
 | Six recorded G3 sources, fifteen pair contrasts, matched historical archive | `i1-sources`, then `i1-listening` with the current `i1-motion` clips |
 | Reconstruct Stage 04 M5, S5 and pickup observations and all nine WAVs | `research-observation`, `research-observation-compare [reference-dir]` |
@@ -99,10 +104,88 @@ Keep expected outcomes on the frozen side of a comparison. Record windows, units
 
 ## Frozen comparison and review
 
-The existing Python validation and independent offline C++ sources are retained in place at the frozen comparison revision `fcc272f8ec7a0472917c1e787edbd2918dcc3ae0`. They preserve earlier study results and support historical differential checks. Future changes to Rust validation require no parallel update of the frozen implementations. The Rust CLI compiles the retained C++ epoch as the offline candidate under test and uses independent Rust mathematics for the expected results.
+The existing Python validation and independent offline C++ sources are retained in place at the frozen comparison revision `fcc272f8ec7a0472917c1e787edbd2918dcc3ae0`. They preserve earlier study results and support historical differential checks. Future changes to Rust validation require no parallel update of the frozen implementations. For historical comparison the Rust CLI compiles the retained C++ epoch and uses independent Rust mathematics for the expected results.
 
 The default comparison directory is `build/validation-migration/reference`. On arm64 macOS install the six pinned packages in the Python 3.9.6 environment named by `ELECTROBOW_REFERENCE_PYTHON`, build the original Release package, then run `sh tools/validation-rs/reference/reproduce.sh` from the project root. This checks out the entry revision, runs the historical suites, exercises the surviving half-product variant and exports comparison data. Freeze scripts are reference-side extraction tools. Run `"$v" differential` to execute both new producers and comparisons. The nested invocation uses a single copied executable throughout and writes one child inventory per aggregate. `qualification` checks the fresh artifact audit and returns nonzero for an unresolved canonical difference. Its invocation keeps `inventory.json`, `electrical.json`, the child receipts and, on an unresolved difference, `unqualified.json`. The complete half-product and carrier mutation controls require the named subordinate predicate to be the first failing boundary. [Historical environment](../../tools/validation-rs/reference/requirements-macos-arm64.txt) · [Disposition and open owners](status/STAGE_V1_RUST_VALIDATION_MIGRATION.md)
 
 The Build and test workflow compiles and exercises the validation workspace on each platform. A manual workflow dispatch also runs the full Rust regression on macOS with Git history for O1 private-state replay. Its artifact contains the aggregate receipt, child inventory and failure logs. A local `differential` additionally requires the original frozen run. Hosted execution of the new workflow is pending.
 
 On macOS, after `"$v" package`, run the optional recorded guitar regression with `cargo test --release --locked --offline --manifest-path tools/validation-rs/Cargo.toml --test packaged_recordings -- --ignored --nocapture`. It recreates all four original auditions from the recorded sources, checks all eight PCM24 containers against frozen SHA-256 values, reloads each fresh state at two other block sizes and prints the directory containing the WAVs and comparison receipt. The original cross-host generator runs as part of the frozen replay.
+
+## Stage 08.3 qualification
+
+Use a fresh output root and the existing frozen reference. The aggregate also runs the corrected stationary and seven-rate motion gates and rebuilds the defective implementations. Keep the terminal receipts and comparison inventory for independent review.
+
+```sh
+export ELECTROBOW_VALIDATION_OUT=build/stage-08-3/final
+"$v" i1-contract
+"$v" o2-qualification
+"$v" regression
+"$v" qualification build/validation-migration/reference
+"$v" inspect qualification
+```
+
+The corrected transaction and historical C++ ABI adapter share the same frame interface. The actual emitter returns the binary64 pre-link sample, checked binary32 output and cache. Its grader drives the separate Rust bank and rectangular QR from carrier and acquisition schedules. The per-case files are little-endian binary64 rows in host-tick, left/right order. The receipt names the columns, including the exact widening of each converted f32. The packed fit and original V17 denominator retain their existing bounds. [Corrected candidate](../../tools/validation-rs/src/identity/candidate.rs) · [Emission grader](../../tools/validation-rs/src/identity/stereo/closure.rs) · [Field layout](../../tools/validation-rs/src/identity/layout/prepared.rs)
+
+## Stage 08.4 focused qualification
+
+Use the release executable from the current validation workspace. From the repository root, verify that `build/CMakeCache.txt` names this checkout and that `build/validation-migration/native-host/CMakeCache.txt` names this checkout's `tools/validation-rs/native` source and its actual build directory. Configure the native host for Release with the checkout's JUCE. On the macOS review host, run under the existing Python-denying process profile.
+
+```sh
+export ELECTROBOW_VALIDATION_OUT=build/stage-08-4/final
+v=tools/validation-rs/target/release/electrobow-validation
+profile=build/review-v1/no-python.sb
+sandbox-exec -f "$profile" "$v" qualification build/validation-migration/reference
+sandbox-exec -f "$profile" "$v" inspect qualification
+```
+
+The complete invocation includes the corrected contract, layout, clock/event, evidence, native and historical suites. The Rust publication integration test exercises both CLI boundaries on the coherently rehashed null report. Run it with `cargo test --release --locked --offline --manifest-path tools/validation-rs/Cargo.toml --test publication`.
+
+Inspection of corrected contract evidence uses the registered fixtures, independent bank/QR and emission graders, arithmetic probes and field-map builder. It needs the local Rust toolchain on PATH and temporary space for five stereo traces. Each process reuses its graded reference across reads, then checks the supplied five sections and the trace bytes in the inspected run. Schema 3 continues to bind the receipt, provenance, source inputs, child ownership and artifact inventory. [Required result inventory](I1_ACCEPTANCE_MATRIX.md#stage-084-prepared-storage-and-dependent-results) · [Stage handoff](status/STAGE_08_4_I1_FINAL_CLOSURE.md)
+
+## Stage 09 isolated production I1
+
+The following entry runs the actual Rust I1 module using injected controls. Run it from the repository root with the configured native host and Release plugin. The parent retains each child's receipt and completes the independent measurements even when a numerical gate fails. Its `qualification` child runs the complete frozen differential once. Timing uses seven concurrent rate workers. Each of the 420 rate/block/activity cells runs for at least 60 seconds of wall time, followed by a separate ten-minute stress run.
+
+```sh
+export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"
+export ELECTROBOW_VALIDATION_OUT=build/stage-09/final
+cargo build --release --manifest-path tools/validation-rs/Cargo.toml --locked --offline
+v=tools/validation-rs/target/release/electrobow-validation
+sandbox-exec -f build/review-v1/no-python.sb "$v" i1-production-qualification build/validation-migration/reference
+sandbox-exec -f build/review-v1/no-python.sb "$v" inspect i1-production-qualification
+```
+
+Focused entries use the `i1-production-` prefix followed by `numerics`, `controls`, `mutants`, `memory`, `audio`, `denormal`, `timing` or `stress`. Look for `components.json` and `joined.json` inside a failed numerical run. The latter identifies the first differing capture target, wet sample, product and mix. Timing miss files consist of pairs of little-endian u64 values giving the first host tick of the callback and measured nanoseconds. Quantiles use the reported bin width. The parent inventory records run-local status for each child. [Stage 09 submission](status/STAGE_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)
+
+### Stage 09.1 replay and timing evidence
+
+Use the same Release build, verified native cache and Python-denying profile as Stage 09. Set `ELECTROBOW_VALIDATION_OUT=build/stage-09-1/final`. The production aggregate runs the frozen child once. It runs numerical, lifecycle, memory, denormal, audio and compiled controls before the short `i1-production-probe`. A failing probe leaves both long workloads deferred in the parent inventory. Standalone `i1-production-timing` and `i1-production-stress` remain the full-duration entries.
+
+One interactive-QoS worker measures one configuration at a time. On Darwin the processing bracket uses CLOCK_UPTIME_RAW. CPU-clock and logical-core reads enclose the bracket. The histogram maps exact integer nanoseconds to callback counts. For percentile p take the smallest duration whose cumulative count reaches ceil(p×callbacks). Sum duration×count to reconstruct total measured time and mean CPU. `outside_ns` accounts for input generation, measurements and other elapsed time outside processing. Compare those measurements with the recorded empty and instrumented bracket medians.
+
+Read the rate/block/activity miss files beside the row artifact. Each holds the absolute stereo host tick, wall-clock start and duration, enclosing thread-clock observations, sampled CPU IDs and actual event context from a separate deterministic replay. Lane masks use bit zero for left and bit one for right. The closure/trial and closure/A2 flags refer to same-tick events. The collision fixture alternates synchronized and staggered launches. A wall miss with a valid enclosing thread delta plus 2 µs strictly below the deadline can be attributed to time off thread with a reported clock resolution of at most 1 µs. Every other miss remains unresolved. Core samples alone cannot establish continuous residency.
+
+Stress rotates 64, 127, 17, 1 and 8193 frames. The five distributions share one measurement interval. Reinspection checks the actual alternating fault and physical totals against the absolute event schedule. The `i1-production-controls` entry runs coherent timing substitutions through the dependent receipt reader. For audio, compare every newly rendered member against the pinned Stage 09 member digests. Identical renders reuse the historical archive identity.
+
+### Stage 09.2 timing context and bounded FIR checks
+
+Run the Stage 09.1 Release commands with a fresh output root, e.g. `build/stage-09-2/final`. Use the parent's run-local `children` directory as `ELECTROBOW_VALIDATION_OUT` for `inspect qualification` and the passed production suites. A failed parent returns a nonzero inspection status. Run `cargo test --release --locked --offline --features i1-replay instrument::i1 -- --nocapture` under the same Python-denying profile for emission words, independent lane invalidation and lag-state words.
+
+The shared timing reader checks the lane-mask domain and replays each admissible miss from the workload's absolute sample schedule. Stress merges the validated mixed-block records by tick before replaying once. It checks each row's reset-relative events, host tick position and range against the five-block cycle. For passive tails it observes each monitor's trial cursor before the tick and closure after the tick. For active transactions it observes the accepted live owner, fault retirement, closure and trial. The control suite includes the Review 9.1 B=1 miss at tick 208. Its valid context has all masks and event flags clear. The public reinspection procedure and measured trace clocks are recorded in the submission. [Stage 09.2 evidence](status/STAGE_09_2_I1_REALTIME_CLOSURE.md)
+
+## Stage 09.3 production qualification
+
+Use the selected Release runner under the Python-denying profile and a fresh output root for the production parent. Run the frozen child once. Inspect children via the parent’s run-local children directory. The policy identifier I1-09.3-actual-host-B16 in timing-environment.json and each row’s validated scope distinguish the new inventory. A measured mandatory failure retains failed status and a digest inventory. Reinspection reconstructs distributions, context, collision absolute ticks and the terminal reason. Historical receipts use their original timing scope. Stress rotates 64/127/17/1/8193 for ten minutes. Apply timing scope to each callback in that common sample history. [Owner decision](status/DECISION_LOG.md) · [Stage 09.3](status/STAGE_09_3_I1_FINAL_QUALIFICATION.md)
+
+## Stage 10 isolated pitch replay
+
+Run the release executable from the repository root. The historical command compares each field to the frozen CSV. The separate final command compiles the private production source into the validator, grades each acquisition and follow row, runs the licensed and synthetic diagnostics and publishes schema 3 artifacts. Public inspection reopens the row inventory and checks the frozen eligibility fingerprint. [Pitch specification](../architecture/ELECTROBOW_A2_FINAL_PITCH_SPECIFICATION.md)
+
+```sh
+"$v" pitch-compare build/validation-migration/reference
+"$v" pitch-final
+"$v" inspect pitch-final
+```
+
+Open the published run directory for rows.jsonl, oracle.json, timings.json, probes.json, lifecycle.json, licensed.json, tab-separated pitch tracks and two isolated O2 WAVs. Each track uses inclusive host-sample timestamps. A blank Hz field records withheld evidence. The Q WAVs are read in place from ThirdParty/q/test/audio_files. The licensed audition sources and their credits travel together. The independent historical and final producers own separate receipts.

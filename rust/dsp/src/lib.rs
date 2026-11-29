@@ -76,3 +76,14 @@ impl PanelControls {
 
 #[cfg(test)]
 mod signal_path_tests;
+
+// Rust-only access for the standalone validation workspace.
+#[cfg(feature = "i1-replay")]
+#[doc(hidden)]
+pub mod i1_replay {
+    pub use crate::instrument::i1::*;
+    pub use crate::instrument::integrated_replay;
+    pub mod pitch {
+        pub use crate::instrument::a2::{Frame, Lane, Rejection};
+    }
+}

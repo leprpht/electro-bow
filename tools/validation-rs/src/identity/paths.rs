@@ -236,6 +236,7 @@ pub fn run(dir: &Path) -> Result<Value> {
     let f = Fixture::new(dir)?;
     let trajectory = drive(&f.frames, &f.independent, 48000.)?;
     f.check(&Kernel::build(dir)?, &trajectory)?;
+    f.check(&Kernel::Corrected, &trajectory)?;
     let original = fs::read_to_string("tools/validation/i1_stream.cpp")?;
     let mut controls = vec![];
     for (name, old, new, predicate, group) in [
@@ -363,4 +364,11 @@ pub fn run(dir: &Path) -> Result<Value> {
     Ok(
         json!({"cases":controls,"frames":f.frames.len(),"retired_decisions":trajectory.decisions,"behavior":{"parity":[0,0.5,1],"vetoed":trajectory.decisions.iter().filter(|(_,ok)|!*ok).count()}}),
     )
+}
+
+pub(super) fn production(dir: &Path) -> Result<Value> {
+    let f = Fixture::new(dir)?;
+    let trajectory = drive(&f.frames, &f.independent, 48000.)?;
+    f.check(&Kernel::Production, &trajectory)?;
+    Ok(json!({"frames":f.frames.len(),"decisions":trajectory.decisions}))
 }

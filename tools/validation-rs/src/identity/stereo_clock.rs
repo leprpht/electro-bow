@@ -64,15 +64,38 @@ pub fn input(t: usize) -> f64 {
         .sum()
 }
 pub fn schedule(fault: Option<usize>) -> Result<Schedule> {
+    Ok(reconstruct(fault, false)?.0)
+}
+
+pub struct Publication {
+    pub published: Option<(u32, usize, [f64; 12])>,
+    pub held: Option<(u32, usize, [f64; 12])>,
+}
+pub fn reconstruct(
+    fault: Option<usize>,
+    chronological: bool,
+) -> Result<(Schedule, Vec<Publication>)> {
     const HOP: usize = 240;
     const D: usize = 3;
-    const M: usize = 327;
-    const BUDGET: usize = 5;
+    let source_rate = 48000. / D as f64;
+    let count = (4.0_f64 * source_rate / 196.).round() as usize;
+    let budget = ((4.0_f64 * source_rate / 65.).ceil() as usize + 1).div_ceil(HOP);
+    let prepared = super::clock::PreparedAcquisition::new(48000.)?;
     let fir = pitch::fir(D);
     let mut hp = Vec::new();
     let mut reduced = Vec::new();
     let mut previous = 0.;
-    let alpha = -(-240f64 / (48000. * 0.04)).exp_m1();
+    let alpha = -(-240f64
+        / (48000.
+            * (if chronological {
+                0.060 - 0.040 * 0.5
+            } else {
+                0.04
+            })))
+    .exp_m1();
+    let symmetric = super::chronological::SymmetricFir::new(D);
+    let mut features = Vec::new();
+    let mut held_stamp = None;
     let mut serial = 0;
     let mut history = std::collections::BTreeMap::new();
     let mut owner = None;
@@ -111,6 +134,7 @@ pub fn schedule(fault: Option<usize>) -> Result<Schedule> {
                 owner = None;
                 confirmed = None;
                 phase = Phase::Release;
+                published_end = None;
                 job = None;
                 published = [0.; 12];
             }
@@ -120,7 +144,7 @@ pub fn schedule(fault: Option<usize>) -> Result<Schedule> {
             }
             _ => {}
         }
-        if (phase == Phase::Pending && t - anchor >= 5760)
+        if (phase == Phase::Pending && (t - anchor) as u64 >= prepared.acquisition_expiry_ticks)
             || (phase == Phase::Confirmed && t > expires)
         {
             owner = None;
@@ -135,7 +159,11 @@ pub fn schedule(fault: Option<usize>) -> Result<Schedule> {
         hp.push(coeff * (hp.last().copied().unwrap_or(0.) + x - previous));
         previous = x;
         if (t + 1) % D == 0 {
-            let y: f64 = fir.iter().zip(hp.iter().rev()).map(|(w, s)| w * s).sum();
+            let y: f64 = if chronological {
+                symmetric.apply(&hp)
+            } else {
+                fir.iter().zip(hp.iter().rev()).map(|(w, s)| w * s).sum()
+            };
             reduced.push(y);
         }
         let due = (t + 1) % HOP == 0;
@@ -178,9 +206,11 @@ pub fn schedule(fault: Option<usize>) -> Result<Schedule> {
                     job = None;
                     published = [0.; 12];
                     phase = Phase::Idle;
+                    published_end = None;
                 }
                 live = None;
                 epoch = None;
+                held_stamp = None;
                 held = [0.; 12];
             }
         }
@@ -199,7 +229,9 @@ pub fn schedule(fault: Option<usize>) -> Result<Schedule> {
             phase = Phase::Active;
             if published_end.is_none_or(|end| t - end > 2 * HOP) {
                 published = [0.; 12];
+                published_end = None;
             }
+            held_stamp = published_end.map(|t| (serial, t));
             held = published;
         }
         if due {
@@ -215,6 +247,7 @@ pub fn schedule(fault: Option<usize>) -> Result<Schedule> {
                 }
                 published_end = Some(t - HOP);
                 if phase == Phase::Active && owner == live {
+                    held_stamp = Some((serial, t - HOP));
                     held = published;
                 }
             }
@@ -222,7 +255,7 @@ pub fn schedule(fault: Option<usize>) -> Result<Schedule> {
                 && matches!(phase, Phase::Active | Phase::Confirmed | Phase::Pending)
                 && supported
             {
-                let span = (M - 1) * D;
+                let span = (count - 1) * D;
                 if t >= span + 32 * D + anchor {
                     let center = t - span - 16 * D;
                     let baseline = (center + 1) / HOP * HOP;
@@ -232,10 +265,15 @@ pub fn schedule(fault: Option<usize>) -> Result<Schedule> {
                             .step_by(HOP)
                             .all(|at| history.get(&at) == Some(&true))
                     {
-                        let target = capture::target(&reduced[reduced.len() - M..], 16000., 196.);
+                        let window = &reduced[reduced.len() - count..];
+                        let target = if chronological {
+                            super::chronological::target(window, 16000., 196., 0.00032)
+                        } else {
+                            capture::target(window, 16000., 196.)
+                        };
                         job = Some(Job {
                             pub_at: t + HOP,
-                            done: t + M.div_ceil(BUDGET) - 1,
+                            done: t + count.div_ceil(budget) - 1,
                             owner,
                             target,
                         });
@@ -243,7 +281,13 @@ pub fn schedule(fault: Option<usize>) -> Result<Schedule> {
                 }
             }
         }
-        let value = held.map(|x| 10f64.powf(x / 20.) - 1.);
+        let value = held.map(|x| {
+            if chronological {
+                (std::f64::consts::LN_10 * x / 20.).exp_m1()
+            } else {
+                10f64.powf(x / 20.) - 1.
+            }
+        });
         if (t == 0 || due || e.gesture.is_some() || e.confirm.is_some() || e.dispose.is_some())
             && schedule
                 .last()
@@ -262,9 +306,16 @@ pub fn schedule(fault: Option<usize>) -> Result<Schedule> {
             phase = Phase::Idle;
             held = [0.; 12];
             published = [0.; 12];
+            held_stamp = None;
             history.clear();
+        }
+        if chronological {
+            features.push(Publication {
+                published: published_end.map(|t| (serial, t, published)),
+                held: held_stamp.map(|(s, t)| (s, t, held)),
+            });
         }
     }
     ensure(!schedule.is_empty(), "empty joined capture")?;
-    Ok(schedule)
+    Ok((schedule, features))
 }

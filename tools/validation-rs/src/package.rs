@@ -1,3 +1,5 @@
+pub mod audition;
+pub mod boundaries;
 use crate::{Result, ensure, evidence, process::check};
 use libloading::Library;
 use serde_json::{Value, json};
@@ -105,7 +107,9 @@ fn max_difference(x: &[f32], y: &[f32]) -> Result<f32> {
         .map(|(a, b)| (a - b).abs())
         .fold(0., f32::max))
 }
+#[derive(Clone)]
 struct Host {
+    bundle: PathBuf,
     exe: PathBuf,
     scratch: PathBuf,
 }
@@ -123,7 +127,7 @@ impl Host {
         input.write_all(&bytes(x))?;
         std::io::Seek::rewind(&mut input)?;
         let mut cmd = Command::new(&self.exe);
-        cmd.arg(BUNDLE)
+        cmd.arg(&self.bundle)
             .args([rate, channels, block].map(|n| n.to_string()))
             .args(controls.0.map(|v| v.to_string()))
             .stdin(Stdio::from(input));
@@ -167,6 +171,7 @@ pub fn run(dir: &Path) -> Result<Value> {
         "6",
     ]))?;
     let host = Host {
+        bundle: BUNDLE.into(),
         exe: build.join("validation-host_artefacts/Release/validation-host"),
         scratch: dir.into(),
     };

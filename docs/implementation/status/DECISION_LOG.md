@@ -1,5 +1,81 @@
 # Decision log
 
+## 2026-11-29 · Independent review closes R10 and retains the 1.7.0 release hold
+
+Close R10-1 on the reproduced source-band witnesses and the preserved full labeled observations. Close R10-2 on the two rehashed public-reader counterexamples and the unchanged positive. The independent recommendation supports local owner audition and requires focused correction of the 1.7.0 package CI, the measured 192 kHz/B=16 and B=17 misses, and the integrated stress receipt and observations before public release. The existing gates remain in force. Isolated I1, remaining integrated qualification, controlled source recognition and V22 are still open. Any stable release exception or publication requires an explicit owner decision. [Independent review and owner decisions](REVIEW_ELECTROBOW_1_7_0_RELEASE_READINESS.md#17-owner-decisions-and-recommendation)
+
+## 2026-11-29 · Owner requests an integrated local 1.7.0 review candidate
+
+Proceed through local physical integration, package qualification and engineering auditions under the owner's implementation assignment. Keep the proven A3 endpoint launch in the candidate after the G1 operating-point trial produced octave errors. Preserve the original real-time, acoustic and listening gates for independent review. No release exception has been granted. [Measurements and decision points](ELECTROBOW_1_7_0_RELEASE_READINESS.md)
+
+## 2026-11-29 · Retain the final A2 candidate and hold Stage 11 live evidence
+
+Keep the fractional-period selector and the monophonic target, including the documented close-unison limit. Require a bounded source-band support check that withholds both evidence bits on the reproduced stop-band aliases while preserving the frozen labeled passes. Require public grading to reject the rehashed clock and resource omissions. Review those two corrections before authorizing isolated playable voice control and basic articulation with live A2. Baseline injected S4a retains its prior authority. Keep the deferred Review 9.4 I1 timing gate and all separate preview, integration, listening and release approvals in force. [Review 10 decision](REVIEW_10_FINAL_A2_IMPLEMENTATION.md#evidence-integrity-and-disposition)
+
+## 2026-11-29 · Owner authorizes independent final A2 and an accelerated playable preview path
+
+Proceed with one private Rust selector and independent Review 10 while isolated I1 timing remains open. The next intended engineering milestone is playable voice control and basic articulation. Experimental integration and the ElectroBow 1.7.0 preview each require separate approval and a preview acceptance contract. Stable 1.7.0 retains formal qualification. [Stage 10](STAGE_10_FINAL_A2_IMPLEMENTATION.md)
+
+## 2026-11-29 · Accept the stress interval correction and withhold isolated production I1 qualification
+
+Require exact equality of the five absolute stress clock pairs at public inspection. Retain both failed mandatory probes and the separate limits of the scheduler evidence. Keep the approved actual B≥16 timing envelope, full functional support at 32–192 kHz including B=1…15, and the original historical B=1 dispositions. Qualification still requires a passing short gate, the 421 sustained cells, continuous 600-second mixed stress and a passing production parent. R9-1, R9-3 and miss-event grading stay closed. Baseline injected S4a keeps its authorization. Downstream integration and release gates retain their scope. This decision authorizes no unrestricted optimization cycle. [Review 9.4 decision](REVIEW_09_4_I1_CONTROLLED_QUALIFICATION.md)
+
+## 2026-11-29 · Submit the interval repair and controlled timing hold for Review 9.4
+
+Propose acceptance of exact shared stress endpoints and continued withholding of isolated I1 performance qualification. The untraced short gate failed its percentile and miss predicates. The traced gate retained running-time overruns and two ambiguities after scheduler correlation. Keep the selected production DSP at `8c9e34c`, the actual B≥16 policy and the original sustained and mixed-stress prerequisites. Independent review owns disposition. [Controlled qualification](STAGE_09_4_I1_CONTROLLED_QUALIFICATION.md)
+
+## 2026-11-29 · Retain the private I1 qualification hold under the approved envelope
+
+Accept the direct FIR, localized lag change and functional and resource evidence. Withhold isolated production I1 qualification on the mandatory moving and collision timings. Require exact shared stress clock endpoints in inspection, a passing mandatory short gate and the existing sustained matrix, mixed stress and terminal parent exits. Retain the historical B=1 failures and the diagnostic scope of actual B=1…15. Baseline injected S4a keeps its authorization. Final A2 and downstream integration and release retain their gates. [Review 9.3 decision](REVIEW_09_3_I1_FINAL_QUALIFICATION.md)
+
+## 2026-11-29 · Owner approves the actual-callback timing envelope
+
+> I approve the B≥16 real-time qualification policy, retaining full functional support for smaller blocks and the existing sample-rate range.
+
+This decision supersedes only the timing qualification scope of Reviews 8.4, 9, 9.1 and 9.2. Registered callbacks of 16 or more actual host frames must satisfy the existing deadline, percentile, mean and conservative attribution rules on the documented reference platform. B=1…15 have diagnostic timing and full functional, numerical, memory, denormal, lifecycle and evidence requirements. The historical B=1 failures keep their measured dispositions. Select the direct FIR and localized A2 lag implementation for private qualification. The selected executable failed the mandatory 192 kHz/B=17 moving and B=16 collision short gate. The parent deferred sustained timing and stress under the approved policy. Independent Review 9.3 owns acceptance. [Qualification record](STAGE_09_3_I1_FINAL_QUALIFICATION.md)
+
+## 2026-11-29 · Close event-context inspection and refer the timing envelope to the owner
+
+Accept deterministic producer and inspector context grading. Preserve the existing failed timing disposition and the independent R9-1 and R9-3 closures. Recommend the localized A2 lag change with the entry direct FIR based on the matched collision workloads and 1,056-byte staging cost. Seek an explicit owner decision on mandatory timing at actual B≥16 on documented reference hardware, with B=1…15 measured diagnostically and the full functional contract in force. Until approval, the existing one-sample performance gate governs. No sustained exit, shipping integration or final A2 selection is authorized by this review. Baseline injected S4a keeps its existing authorization. [Review 9.2 decision](REVIEW_09_2_I1_REALTIME_CLOSURE.md#owner-decision)
+
+## 2026-11-29 · Submit the bounded experiment with the real-time hold
+
+Submit `237b14a` for independent disposition of the event-context repair and the unsuccessful worst-case timing experiment. Charge the full 1,056 bytes and all T−1 work to the candidate. The final trace contains an A2 hop with both lanes closing at a conservative 6.650 µs on a performance core. Keep the 5.208333 µs deadline and the existing candidate, commit, publication and fault clocks. Independent review owns any change to the qualification platform or work schedule. [Stage 09.2 handoff](STAGE_09_2_I1_REALTIME_CLOSURE.md)
+
+## 2026-11-29 · Close R9-1 and R9-3 and keep private production I1 unqualified
+
+Accept the chronological binary64 capture reference and prepared-lifetime serial ownership. Retain the independent full-window, bank and rectangular QR checks. Keep the existing one-sample deadline, sample schedules and downstream gates. The remaining scope is bounded pre-emission FIR staging with scheduler-correlated measurement of the remaining 192 kHz/B=1 overruns, deterministic miss-context grading at both timing boundaries, and passing sustained evidence on the resulting executable. Baseline injected S4a retains its authorization. [Review 9.1 decision](REVIEW_09_1_I1_PRODUCTION_REMEDIATION.md#decision-and-bounded-next-exit)
+
+## 2026-11-29 · Submit the chronological capture contract and serial reset correction
+
+Use the bounded chronological binary64 operation order for exact capture-to-delivery comparison. Retain the independent full-window and rectangular QR checks for the underlying mathematics. Keep each lane’s source serial high-water mark through transport reset. Require shared distribution and miss-record grading at production publication and reinspection. Submit R9-1 and R9-3 for independent closure and retain the real-time hold on the measured 192 kHz/B=1 overruns. Request independent review of bounded pre-emission FIR work distribution before any change to the decision schedule. [Stage 09.1 decision request](STAGE_09_1_I1_PRODUCTION_REMEDIATION.md)
+
+## 2026-11-28 · Hold isolated production Rust I1 and authorize focused remediation
+
+Retain the existing exact binary64 product, A4 and preceding-cache tests. Reconcile the bounded capture evaluation order with an independently reconstructed chronological reference, and retain the full-window and QR comparisons. Preserve the per-lane source serial high-water mark across transport reset. Address worst-case production callback cost and retain auditable timing distributions and missed-event records before repeating the affected matrix and stress measurements. Review 9's disposition applies to private isolated production I1. Baseline injected S4a retains its existing authorization. Final A2, live receipts, supported S5, shipping integration and the remaining downstream gates retain their scope. [Review 9 findings and authorization](REVIEW_09_ISOLATED_RUST_I1_IMPLEMENTATION.md#authorization)
+
+## 2026-11-28 · Stage 09 submits isolated production I1 with qualification held
+
+Submit the private isolated implementation at `9fd6aee` with the exact signed-output and real-time gates enforced. The first published coefficient difference propagates to a binary64 product and cache discrepancy. The two B=17 moving-stereo percentile failures independently hold the timing gate. Independent Review 9 owns the disposition. [Stage 09 measurements](STAGE_09_ISOLATED_RUST_I1_IMPLEMENTATION.md)
+
+## 2026-11-28 · Authorize private isolated production Rust I1
+
+Accept the prepared acquisition expiry owner and strict required contract ingestion. Close R82-3 and R82-4 and retain Review 8.3's closures of R82-1, R82-2 and R82-5. Proceed with private isolated Rust I1 under injected controls and retain Review 8.2 and 8.3's numerical equivalence, actual memory, zero heap activity, partition, denormal and real-time callback criteria. Baseline injected S4a retains its independent authorization. Controlled recordings, owner listening, final A2, live controller integration, supported S5 and release retain their separate gates. [Review 8.4 decision](REVIEW_08_4_I1_FINAL_CLOSURE.md#authorized-implementation-and-remaining-gates)
+
+## 2026-11-28 · Submit prepared expiry and corrected evidence for Review 8.4
+
+Keep the exact acquisition interval immutable across resets and recompute it at prepare. At the schema 3 dependent boundary, derive required I1 results and trace identities from the registered offline fixtures and graders. Preserve null observations where the contract calls for them. Request authorization for private isolated Rust I1 upon independent acceptance of R82-3 and R82-4. Review 8.2's numerical and real-time exit criteria and Review 8.3's three closed findings retain their authority. [Decision request and receipts](STAGE_08_4_I1_FINAL_CLOSURE.md#independent-decision-requested)
+
+## 2026-11-28 · Accept corrected I1 delivery, withdrawal and phase ownership
+
+Close R82-1, R82-2 and R82-5 at the offline Rust boundary. Keep R82-3 and R82-4 open. Give the exact-ratio acquisition expiry interval an explicit prepared location and include it in the executable layout check. Require the existing strict Rust consumer to validate every required corrected I1 contract section and reject a coherently rehashed null joined result. Keep the optional allocation and stack evidence nullable. Review that one offline revision before authorizing isolated Rust I1.
+
+Retain Review 8.2's isolated numerical, memory, allocation, denormal, partition and timing requirements. Baseline injected S4a keeps its existing authorization. Final A2, controlled source recognition, owner listening, pickup calibration, supported S5, production integration and release retain their separate gates. [Review 8.3 decision](REVIEW_08_3_I1_CONTRACT_CLOSURE.md#implementation-readiness-and-next-direction)
+
+## 2026-11-28 · Submit the corrected transaction and preserve the frozen qualification
+
+Use the Stage 08.3 offline Rust candidate for emitted A4, cached retirement, endpoint-exact permission and phase ownership. Retain the frozen C++ epoch and historical joined streams as executable comparisons with their original defects. Require the independently derived product, first neutral sample and existing stationary, motion, evidence and artifact gates. The prepared field map supplies the proposed capacities for subsequent measurement. Request focused Review 8.3 before implementing private isolated Rust I1. Baseline injected S4a retains its prior authority. [Decision request](STAGE_08_3_I1_CONTRACT_CLOSURE.md#independent-decision-requested) · [Contract](../../architecture/ELECTROBOW_I1_SOURCE_IDENTITY_SPECIFICATION.md#stage-083-emitted-transaction)
+
 ## 2026-11-28 · Authorize Rust as ElectroBow’s validation infrastructure
 
 Accept V1-1, V1-2 and V1-3. Use Rust by default for all future permanent validation. Use the Rust O2 and complete frozen qualification commands as the authoritative exits. Keep every existing Python validation and independent offline C++ file in place for historical replay and comparison. Future Rust validation changes carry no parallel maintenance requirement. The Stage 08 canonical ZIP and its one authorized equivalence disposition stand. O2 and Stage 08.2 retain exact archive equality.

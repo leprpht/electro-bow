@@ -64,7 +64,7 @@ fn sha(text: &str, digits: usize) -> bool {
             .bytes()
             .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
 }
-fn runtime_inputs() -> Result<BTreeMap<String, String>> {
+pub(crate) fn runtime_inputs() -> Result<BTreeMap<String, String>> {
     let output = crate::process::check(std::process::Command::new("git").args([
         "ls-files",
         "-z",
@@ -118,6 +118,23 @@ fn validate_environment(source: &Value, receipt: &Receipt) -> Result<()> {
         "runtime input inventory or digest mismatch",
     )
 }
+fn timing_suite(suite: &str) -> bool {
+    matches!(
+        suite,
+        "i1-production-probe" | "i1-production-timing" | "i1-production-stress"
+    )
+}
+fn preserve_failed_measurements(suite: &str) -> bool {
+    timing_suite(suite)
+        || matches!(
+            suite,
+            "integrated-performance"
+                | "integrated-stress"
+                | "integrated-engine"
+                | "integrated-acoustic"
+                | "integrated-package"
+        )
+}
 pub fn inspect(dir: &Path, suite: &str) -> Result<Value> {
     let lock = fs::OpenOptions::new()
         .read(true)
@@ -150,9 +167,14 @@ pub fn inspect(dir: &Path, suite: &str) -> Result<Value> {
         value["status"] = "interrupted".into();
         evidence::atomic(&run.join("receipt.json"), &value)?;
         evidence::atomic(&current, &value)?;
-    } else if r.status == Status::Passed {
+    } else if r.status == Status::Passed
+        || (r.status == Status::Failed
+            && preserve_failed_measurements(suite)
+            && r.artifacts.is_some())
+    {
         ensure(
-            r.error.is_none() && r.elapsed_seconds.is_some_and(|s| s.is_finite() && s >= 0.),
+            (r.error.is_none() == (r.status == Status::Passed))
+                && r.elapsed_seconds.is_some_and(|s| s.is_finite() && s >= 0.),
             "invalid successful receipt",
         )?;
         ensure(
@@ -189,15 +211,40 @@ pub fn inspect(dir: &Path, suite: &str) -> Result<Value> {
                 "source provenance disagrees with receipt",
             )?;
         }
-        let payload = evidence::strict(&fs::read(run.join("evidence.json"))?)?;
-        ensure(
-            payload["run_id"] == r.run_id
-                && payload["suite"] == suite
-                && payload
-                    .get("results")
-                    .is_some_and(|v| v.is_object() || v.is_array()),
-            "dependent evidence run/suite/schema",
-        )?;
+        if timing_suite(suite) {
+            let status = std::process::Command::new("git")
+                .args([
+                    "merge-base",
+                    "--is-ancestor",
+                    &r.revision,
+                    "28b36303e2b75f8111dc3f0ed982138b8aa7e281",
+                ])
+                .status()?;
+            ensure(
+                matches!(status.code(), Some(0 | 1)),
+                "timing revision ancestry",
+            )?;
+            let env = evidence::strict(&fs::read(run.join("timing-environment.json"))?)?;
+            ensure(
+                env.get("policy").is_some() == !status.success(),
+                "timing policy generation",
+            )?;
+        }
+        let graded = dependent(
+            &fs::read(run.join("evidence.json"))?,
+            suite,
+            &r.run_id,
+            &run,
+        );
+        if r.status == Status::Failed {
+            let err = graded
+                .err()
+                .ok_or("failed timing disposition mismatch")?
+                .to_string();
+            ensure(r.error.as_deref() == Some(&err), "failed timing reason")?;
+            return Ok(value);
+        }
+        let payload = graded?;
         if r.schema == 3 {
             crate::qualification::validate_children(
                 &run,
@@ -209,6 +256,29 @@ pub fn inspect(dir: &Path, suite: &str) -> Result<Value> {
         }
     }
     Ok(value)
+}
+
+pub(crate) fn dependent(bytes: &[u8], suite: &str, id: &str, run: &Path) -> Result<Value> {
+    let payload = evidence::strict(bytes)?;
+    ensure(
+        payload["run_id"] == id
+            && payload["suite"] == suite
+            && payload
+                .get("results")
+                .is_some_and(|v| v.is_object() || v.is_array()),
+        "dependent evidence run/suite/schema",
+    )?;
+    if suite == "i1-layout" {
+        ensure(
+            payload["results"] == crate::identity::layout::run()?,
+            "dependent layout field contract",
+        )?;
+    }
+    if suite == "i1-contract" {
+        crate::identity::stereo::validate_contract(&payload["results"], run)?;
+    }
+    crate::identity::production::validate(suite, &payload["results"], run)?;
+    Ok(payload)
 }
 
 pub fn run(suite: &str, root: &Path, body: impl FnOnce(&Path) -> Result<Value>) -> Result<()> {
@@ -255,6 +325,13 @@ pub fn run(suite: &str, root: &Path, body: impl FnOnce(&Path) -> Result<Value>) 
         evidence::atomic(&path.join("provenance.json"),&json!({"source_sha256":compiled,"revision":receipt.revision,"executable_sha256":receipt.executable_sha256,"run_id":id,"suite":suite,"rustc":env!("VALIDATION_RUSTC"),"target":env!("VALIDATION_TARGET"),"profile":env!("VALIDATION_PROFILE"),"inputs":inputs}))?;
         body(&path)
     })().and_then(|v| {
+        let grade = crate::identity::production::validate(suite,&v,&path);
+        if preserve_failed_measurements(suite) {
+            evidence::atomic(&path.join("evidence.json"), &json!({"suite":suite,"run_id":id,"results":v}))?;
+            receipt.artifacts = Some(files(&path)?);
+            return grade;
+        }
+        grade?;
         crate::qualification::validate_children(&path, suite, &v, &receipt.revision, &receipt.executable_sha256)?;
         evidence::atomic(
             &path.join("evidence.json"),

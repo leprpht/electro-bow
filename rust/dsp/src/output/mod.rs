@@ -2,15 +2,19 @@
 //! the ceiling until an overload occurs; recovery is shared across channels.
 #![forbid(unsafe_code)]
 pub struct Output {
+    #[cfg(feature = "i1-replay")]
+    pub(crate) peak: f64,
     trim: Option<f64>,
     trim_step: f64,
-    gain: f64,
+    pub(crate) gain: f64,
     release: f64,
 }
 
 impl Output {
     pub fn new(rate: f64) -> Self {
         Self {
+            #[cfg(feature = "i1-replay")]
+            peak: 0.,
             trim: None,
             trim_step: 2.0 / (0.01 * rate),
             gain: 1.0,
@@ -37,6 +41,10 @@ impl Output {
                 })
                 .fold(0.0, f64::max)
                 * *trim;
+            #[cfg(feature = "i1-replay")]
+            {
+                self.peak = peak;
+            }
             let required = if peak > 0.98 { 0.98 / peak } else { 1.0 };
             self.gain = required.min(1.0 - (1.0 - self.gain) * self.release);
             for channel in channels.iter_mut() {

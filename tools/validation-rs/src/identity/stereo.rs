@@ -123,6 +123,10 @@ impl Eligibility {
             && (self.min_pitch..=self.max_pitch).contains(&pitch)
     }
 }
+mod closure;
+pub(super) use closure::production_joined;
+pub use closure::qualify;
+pub(crate) use closure::validate_contract;
 struct Lane<'a> {
     kernel: &'a Kernel,
     current: Option<super::epoch::Epoch<'a>>,
@@ -142,6 +146,9 @@ struct Lane<'a> {
     receipt: Option<Eligibility>,
     character: fn(usize) -> f64,
     mix: f32,
+    host_mix: Option<HostMix>,
+    emitted: super::delivery::Sample,
+    site: i32,
     failed_epoch: Option<usize>,
 }
 impl<'a> Lane<'a> {
@@ -171,6 +178,9 @@ impl<'a> Lane<'a> {
             }),
             character: |_| 1.,
             mix: 0.,
+            host_mix: None,
+            emitted: Default::default(),
+            site: 0,
             failed_epoch: None,
         }
     }
@@ -186,7 +196,10 @@ impl<'a> Lane<'a> {
             && at == t
         {
             self.schedule_index += 1;
-            if epoch != self.owner && (epoch.is_none() || epoch != self.failed_epoch) {
+            if epoch != self.owner
+                && (epoch.is_none() || epoch != self.failed_epoch)
+                && (self.fade.is_none() || matches!(self.kernel, Kernel::Historical(_)))
+            {
                 self.owner = epoch;
                 self.current = epoch.map(|_| self.kernel.epoch(self.rate));
                 self.pointer = 0;
@@ -195,6 +208,15 @@ impl<'a> Lane<'a> {
             }
             self.target = vector;
         }
+        let corrected = !matches!(self.kernel, Kernel::Historical(_));
+        self.site = 0;
+        let character = self
+            .host_mix
+            .map_or_else(|| (self.character)(t), |h| h.character);
+        let direct = self
+            .host_mix
+            .map_or_else(|| super::stereo_clock::input(t), |h| h.direct);
+        let mut prospective = None;
         let mut row = [0.; 22];
         let mut gains = [0.; 24];
         row[1] = -1.;
@@ -229,7 +251,8 @@ impl<'a> Lane<'a> {
             let mut energy = if self.fault_trial {
                 if t <= 479 || t == 6479 { 0. } else { 0.63 }
             } else {
-                (self.envelope)(t)
+                self.host_mix
+                    .map_or_else(|| (self.envelope)(t), |h| h.energy)
             };
             if let Some(launch) = self.registered_launch {
                 energy = f64::from(t > launch);
@@ -256,7 +279,7 @@ impl<'a> Lane<'a> {
                 || (probe == 21 && name == "post-o2")
                 || !live_q.iter().all(|v| v.is_finite())
             {
-                Err(format!("epoch fault site={probe} offset=0").into())
+                Err(super::epoch::EpochFault(probe, 0).into())
             } else {
                 let mut frame = [0.; 20];
                 frame[..2].copy_from_slice(&[path.pitch[i], m5]);
@@ -283,6 +306,19 @@ impl<'a> Lane<'a> {
                 state.run(&[frame], &mut output, probe)
             };
             let result = result.and_then(|()| {
+                if corrected {
+                    prospective = Some(
+                        super::delivery::Sample::live(
+                            output[0][7],
+                            signed,
+                            energy,
+                            character,
+                            direct,
+                        )
+                        .map_err(|site| super::epoch::EpochFault(site, 0))?,
+                    );
+                    return Ok(());
+                }
                 let product = energy * (signed * output[0][7]);
                 ensure(product.is_finite(), "epoch fault site=22 offset=0")?;
                 let direct = super::stereo_clock::input(t);
@@ -298,7 +334,11 @@ impl<'a> Lane<'a> {
                     row[7] = v[8];
                     row[8] = v[7];
                     row[9] = energy;
-                    row[10] = row[9] * (signed * row[8]);
+                    if let Some(sample) = prospective {
+                        row[10] = sample.product;
+                    } else {
+                        row[10] = row[9] * (signed * row[8]);
+                    }
                     self.held = [row[9], row[10]];
                     row[14] = v[15];
                     for (dest, index) in row[15..].iter_mut().zip([9, 10, 17, 18, 4, 5, 6]) {
@@ -308,12 +348,21 @@ impl<'a> Lane<'a> {
                     gains[12..].copy_from_slice(&self.coefficients);
                 }
                 Err(error) => {
-                    let site = self.challenge.map_or(probe, |c| c.site);
-                    ensure(
-                        chosen == Some((t, probe))
-                            && error.to_string() == format!("epoch fault site={site} offset=0"),
-                        &format!("{name} unexpected fault at {t}: {error}"),
-                    )?;
+                    self.site = if corrected {
+                        error
+                            .downcast_ref::<super::epoch::EpochFault>()
+                            .ok_or("untyped corrected fault")?
+                            .0
+                    } else {
+                        let expected = self.challenge.map_or(probe, |c| c.site);
+                        ensure(
+                            chosen == Some((t, probe))
+                                && error.to_string()
+                                    == format!("epoch fault site={expected} offset=0"),
+                            &format!("{name} unexpected fault at {t}: {error}"),
+                        )?;
+                        expected
+                    };
                     self.failed_epoch = self.owner;
                     self.current = None;
                     self.owner = None;
@@ -323,11 +372,12 @@ impl<'a> Lane<'a> {
             }
         }
         if let Some(index) = self.fade {
-            let w = (239 - index) as f64 / 240.;
+            let length = (0.005 * self.rate).round() as usize;
+            let w = (length - 1 - index) as f64 / length as f64;
             row[13] = index as f64;
             row[9] = self.held[0] * w;
             row[10] = self.held[1] * w;
-            if index == 239 {
+            if index + 1 == length {
                 self.fade = None;
                 self.held = [0.; 2];
             } else {
@@ -336,6 +386,17 @@ impl<'a> Lane<'a> {
         }
         row[4] = self.losses as f64;
         row[11..13].copy_from_slice(&self.held);
+        if corrected {
+            self.emitted = match prospective {
+                Some(sample) => sample,
+                None => {
+                    super::delivery::Sample::inactive([row[9], row[10]], signed, character, direct)
+                        .map_err(|site| format!("invalid fallback conversion at {t}: {site}"))?
+                }
+            };
+            self.mix = self.emitted.output;
+            return Ok((row, gains));
+        }
         let c = (self.character)(t);
         let direct = super::stereo_clock::input(t);
         self.mix = ((1. - c * row[9]) * direct + c * row[10]) as f32;
@@ -343,6 +404,63 @@ impl<'a> Lane<'a> {
         Ok((row, gains))
     }
 }
+#[derive(Clone, Copy)]
+struct HostMix {
+    direct: f64,
+    character: f64,
+    energy: f64,
+    signed_gain: f64,
+}
+#[derive(Default, Clone, Copy)]
+struct Emission {
+    trace: [f64; 22],
+    sample: super::delivery::Sample,
+    site: i32,
+}
+struct StereoTransaction<'a> {
+    kernel: &'a Kernel,
+    lanes: [Lane<'a>; 2],
+    tick: usize,
+}
+impl<'a> StereoTransaction<'a> {
+    fn new(kernel: &'a Kernel) -> Self {
+        Self {
+            kernel,
+            lanes: [Lane::new(kernel), Lane::new(kernel)],
+            tick: 0,
+        }
+    }
+    fn process(
+        &mut self,
+        reset: bool,
+        schedules: [&super::stereo_clock::Schedule; 2],
+        host: [HostMix; 2],
+        paths: &[Carrier],
+    ) -> Result<[Emission; 2]> {
+        if reset {
+            *self = Self::new(self.kernel);
+        }
+        let mut stereo = [Emission::default(); 2];
+        for (j, lane) in self.lanes.iter_mut().enumerate() {
+            lane.host_mix = Some(host[j]);
+            let (trace, _) = lane.tick(
+                self.tick,
+                schedules[j],
+                paths,
+                "reference",
+                host[j].signed_gain,
+            )?;
+            stereo[j] = Emission {
+                trace,
+                sample: lane.emitted,
+                site: lane.site,
+            };
+        }
+        self.tick += 1;
+        Ok(stereo)
+    }
+}
+
 pub fn run(out: &Path) -> Result<Value> {
     let fixtures: BTreeMap<String, Fixture> =
         serde_json::from_str(include_str!("../../contracts/stereo.json"))?;
@@ -584,23 +702,13 @@ pub fn run(out: &Path) -> Result<Value> {
 /// Execute corruption in the actual native operation, preserve the detection-tick commits,
 /// and grade both signed outputs against an unaffected, simultaneously advanced lane.
 pub fn faults(out: &Path) -> Result<Value> {
-    let exe = replay::build(out, None)?;
-    let kernel = Kernel::build(out)?;
-    let paths = [render(&exe, 2)?, render(&exe, 2)?];
-    let schedule = super::clock::fault_schedule(None)?;
-    let signed = -1.3;
-    let mut original = Lane::new(&kernel);
-    original.fault_trial = true;
-    let mut healthy = Vec::new();
-    for t in 0..8500 {
-        healthy.push(original.tick(t, &schedule, &paths, "reference", signed)?.0);
-    }
-    let closure = healthy
-        .iter()
-        .position(|r| r[16] != 0.)
-        .ok_or("native block closure")?;
-    let mut rows = BTreeMap::new();
-    for (label, tick, probe, site, operand) in [
+    fault_cases(out, &Kernel::build(out)?)
+}
+fn arithmetic_cases(
+    closure: usize,
+    corrected: bool,
+) -> [(&'static str, usize, i32, i32, Operand); 18] {
+    [
         ("phase", 3300, 1, 1, Operand::Native),
         ("increment", 3100, 11, 1, Operand::Native),
         ("bank", 2639, 3, 3, Operand::Native),
@@ -618,9 +726,34 @@ pub fn faults(out: &Path) -> Result<Value> {
         ("M5 accumulation", 658, 0, 5, Operand::M5),
         ("M5 closure", closure, 0, 5, Operand::M5),
         ("stored NaN", 3300, 0, 1, Operand::StoredPhase(f64::NAN)),
-        ("stored maximum", 3300, 0, 5, Operand::StoredPhase(f64::MAX)),
-    ] {
-        let mut left = Lane::new(&kernel);
+        (
+            "stored maximum",
+            3300,
+            0,
+            if corrected { 1 } else { 5 },
+            Operand::StoredPhase(f64::MAX),
+        ),
+    ]
+}
+pub(super) fn fault_cases(out: &Path, kernel: &Kernel) -> Result<Value> {
+    let exe = replay::build(out, None)?;
+    let corrected = !matches!(kernel, Kernel::Historical(_));
+    let paths = [render(&exe, 2)?, render(&exe, 2)?];
+    let schedule = super::clock::fault_schedule(None)?;
+    let signed = -1.3;
+    let mut original = Lane::new(kernel);
+    original.fault_trial = true;
+    let mut healthy = Vec::new();
+    for t in 0..8500 {
+        healthy.push(original.tick(t, &schedule, &paths, "reference", signed)?.0);
+    }
+    let closure = healthy
+        .iter()
+        .position(|r| r[16] != 0.)
+        .ok_or("native block closure")?;
+    let mut rows = BTreeMap::new();
+    for (label, tick, probe, site, operand) in arithmetic_cases(closure, corrected) {
+        let mut left = Lane::new(kernel);
         left.fault_trial = true;
         left.challenge = Some(Challenge {
             tick,
@@ -628,7 +761,7 @@ pub fn faults(out: &Path) -> Result<Value> {
             site,
             operand,
         });
-        let mut right = Lane::new(&kernel);
+        let mut right = Lane::new(kernel);
         right.fault_trial = true;
         let recovery = super::clock::fault_schedule(Some(tick))?;
         let prior_e = if tick - 1 <= 479 { 0. } else { 0.63 };
@@ -647,6 +780,7 @@ pub fn faults(out: &Path) -> Result<Value> {
                 commits += r[2] as usize;
             }
             if t == tick {
+                ensure(left.site == site, "actual arithmetic fault owner")?;
                 ensure(
                     r[1] == (tick - 479) as f64 && r[2] == 1. && r[3] == 1. && r[4] == 1.,
                     "detection physical/electrical commit",
@@ -681,7 +815,7 @@ pub fn faults(out: &Path) -> Result<Value> {
         rows.insert(label,json!({"site":site,"tick":tick,"zero":tick+239,"commits":commits,"previous_energy":prior_e,"previous_product":prior_p,"fresh":6479}));
     }
     Ok(
-        json!({"faults":rows,"phase_classification_held":true,"signed_gain":signed,"closure":closure}),
+        json!({"faults":rows,"phase_classification_held":!corrected,"signed_gain":signed,"closure":closure}),
     )
 }
 
@@ -779,6 +913,7 @@ pub fn joined_motion(out: &Path, root: &Path) -> Result<Value> {
     let exe = replay::build(out, None)?;
     let kernel = Kernel::build(out)?;
     let mut rows = BTreeMap::new();
+    let mut corrected_rates = BTreeMap::new();
     for rate in [32000u32, 44100, 48000, 88200, 96000, 176400, 192000] {
         let fs = f64::from(rate);
         let n = 3 * rate as usize;
@@ -799,6 +934,10 @@ pub fn joined_motion(out: &Path, root: &Path) -> Result<Value> {
         let mut lane = Lane::new(&kernel);
         lane.rate = fs;
         lane.registered_launch = Some(launch);
+        let mut revised = Lane::new(&Kernel::Corrected);
+        revised.rate = fs;
+        revised.registered_launch = Some(launch);
+        let mut corrected_delta = Vec::with_capacity(n);
         let mut idle = Lane::new(&kernel);
         idle.rate = fs;
         let mut wet: [Vec<f64>; 2] = std::array::from_fn(|_| Vec::with_capacity(n));
@@ -809,6 +948,11 @@ pub fn joined_motion(out: &Path, root: &Path) -> Result<Value> {
         let idle_schedule = Vec::new();
         for t in 0..n + launch {
             let (s, _) = lane.tick(t, &schedule, &paths, "reference", 1.)?;
+            let (actual, _) = revised.tick(t, &schedule, &paths, "reference", 1.)?;
+            ensure(
+                actual[..7] == s[..7] && actual[14..19] == s[14..19],
+                "corrected registered commit and decision",
+            )?;
             let (peer, _) = idle.tick(t, &idle_schedule, &paths, "reference", 1.)?;
             ensure(
                 peer[2] == 0. && peer[3] == 0. && s[4] == 0.,
@@ -819,6 +963,10 @@ pub fn joined_motion(out: &Path, root: &Path) -> Result<Value> {
                     s[1] == i as f64 && s[2] == 1. && s[3] == 1.,
                     "registered physical commits",
                 )?;
+                corrected_delta.push([
+                    actual[19] - paths[0].rows[i][25],
+                    actual[8] - paths[0].delivery[i][3],
+                ]);
                 commits += 1;
                 wet[0].push(s[19]);
                 wet[1].push(s[8]);
@@ -835,6 +983,12 @@ pub fn joined_motion(out: &Path, root: &Path) -> Result<Value> {
         let reference=previous["results"]["cases"][format!("steady-{rate}")]["historical_stationary_calibration"].as_f64().ok_or("fresh fixed-bin stationary calibration")?;
         let mut result = json!({"physical_commits":commits,"realized_veto_samples":veto});
         for (j, key) in ["off", "delivery"].iter().enumerate() {
+            let registered = super::score(&corrected_delta, rate, j, reference)?;
+            ensure(
+                registered["passed"] == true && registered["active"] == 100,
+                "corrected joined motion cells",
+            )?;
+            corrected_rates.entry(rate).or_insert_with(|| json!({}))[*key] = registered;
             let mut row = super::score(&delta, rate, j, reference)?;
             ensure(row["passed"] == true, "registered moving correction")?;
             let window = &delta[scored.clone()];
@@ -857,7 +1011,7 @@ pub fn joined_motion(out: &Path, root: &Path) -> Result<Value> {
         }
         rows.insert(rate, result);
     }
-    Ok(json!({"rates":rows}))
+    Ok(json!({"rates":rows,"stage_08_3":corrected_rates}))
 }
 
 pub fn stream_compare(reference: &Path, root: &Path) -> Result<Value> {
@@ -1148,4 +1302,127 @@ pub fn retirement(out: &Path) -> Result<Value> {
     Ok(
         json!({"retirement":{"trial":trial,"reset":6101,"revoked":7100,"renewed":8500},"lifecycle":super::clock::retire_clock()?}),
     )
+}
+
+pub(super) fn actual_faults(out: &Path) -> Result<Value> {
+    use electrobow_dsp::i1_replay::{
+        Controller, Host, Receipt, ReplayOperand, Stereo, Update,
+        capture::Gesture,
+        projection::{Support, Token},
+    };
+    let exe = replay::build(out, None)?;
+    let path = render(&exe, 2)?;
+    let closure = 479 + 2 * (4. * RATE / 196.).round() as usize - 1;
+    let mut rows = BTreeMap::new();
+    for (label, tick, probe, site, operand) in arithmetic_cases(closure, true) {
+        let mut s = Stereo::prepare(RATE).unwrap();
+        let mut previous = [0.; 2];
+        for t in 0usize..8500 {
+            let mut host = Host {
+                direct: [0.08, -0.12],
+                character: 0.37,
+                ..Default::default()
+            };
+            for (j, f) in host.lanes.iter_mut().enumerate() {
+                let recovered = j == 0 && t >= 6000;
+                let token = Token {
+                    generation: 0,
+                    serial: if recovered { 2 } else { 1 },
+                };
+                let begin = if recovered { 6479 } else { 479 };
+                let age = t.saturating_sub(begin);
+                *f = Controller {
+                    hz: path.pitch[age],
+                    speed: 0.1,
+                    force: 1.8 * 0.1 / 1.65,
+                    depth: path.depths[age],
+                    energy: if t <= 479 || t == begin { 0. } else { 0.63 },
+                    signed_gain: -1.3,
+                    observed: true,
+                    ..Default::default()
+                };
+                if t == 0 || (j == 0 && t == 6000) {
+                    f.events.gesture = Gesture::Pick(token);
+                }
+                if (t + 1) % 240 == 0 {
+                    f.identity_stamp = Some((0, t as u64));
+                    f.support = Some(Support {
+                        owner: token,
+                        tick: t as u64,
+                        hz: 196.,
+                        quality: 0.95,
+                        amplitude: 0.08,
+                        floor: 0.00032,
+                        movement: 0.5,
+                        supported: true,
+                        compatible: true,
+                    });
+                }
+                if t == begin {
+                    f.events.confirm = Some((token, t as u64));
+                    f.events.launch = Some((token, token.serial));
+                    f.receipt = Update::Grant(Receipt {
+                        generation: 0,
+                        epoch: token.serial,
+                        rate: RATE,
+                        issued: t as u64,
+                        through: 9000,
+                        ranges: [[65., 1320.], [0., 0.16], [0., 1.], [0., 1.]],
+                    });
+                }
+            }
+            match operand {
+                Operand::Native if t == tick => s.lanes[0].operand = ReplayOperand::State(probe),
+                Operand::M5 if (tick + 1 - 180..=tick).contains(&t) => {
+                    s.lanes[0].operand = ReplayOperand::M5(1e153)
+                }
+                Operand::StoredPhase(v) if t == tick => s.lanes[0].monitor.phase = v,
+                Operand::Cache if t == tick => {
+                    s.lanes[0].operand = ReplayOperand::Delivery(4.);
+                    host.lanes[0].energy = f64::MAX;
+                }
+                _ => {}
+            }
+            let pair = s
+                .tick(&host)
+                .map_err(|f| format!("{label} host {t} site {f}"))?;
+            let expected_commits = t.saturating_sub(478).min(tick - 478) + t.saturating_sub(6478);
+            let lane = &s.lanes[0];
+            let peer = &s.lanes[1];
+            ensure(
+                lane.fault == if t == tick { Some(site) } else { None },
+                &format!("{label} host {t} actual fault owner {:?}", lane.fault),
+            )?;
+            ensure(
+                lane.physical == expected_commits as u64
+                    && lane.electrical_commits == lane.physical
+                    && lane.invalidations == u64::from(t >= tick),
+                "arithmetic commit ownership",
+            )?;
+            ensure(
+                peer.physical == t.saturating_sub(478) as u64 && peer.invalidations == 0,
+                "arithmetic peer progression",
+            )?;
+            if t >= 479 {
+                let p = if t == 479 { 0. } else { 0.63 } * (-1.3 * path.delivery[t - 479][3]);
+                ensure(
+                    pair[1].product.to_bits() == p.to_bits(),
+                    "independent healthy peer",
+                )?;
+            }
+            if t < tick && t >= 479 {
+                let e = host.lanes[0].energy;
+                previous = [e, e * (-1.3 * path.delivery[t - 479][3])];
+            }
+            if (tick..tick + 240).contains(&t) {
+                let [e, p] = previous.map(|v| (tick + 239 - t) as f64 / 240. * v);
+                ensure(
+                    pair[0].energy == e && pair[0].product.to_bits() == p.to_bits(),
+                    "independent arithmetic fade",
+                )?;
+            }
+        }
+        rows.insert(label,json!({"tick":tick,"site":site,"zero":tick+239,"preceding":previous,"fresh":6479,"commits":tick-478}));
+    }
+    Ok(json!(rows))
 }

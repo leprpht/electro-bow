@@ -4,6 +4,7 @@ mod electrical;
 mod evidence;
 mod guide;
 mod identity;
+mod integrated;
 mod mutations;
 mod numerics;
 mod observation;
@@ -39,6 +40,13 @@ const SUITES: &[&str] = &[
     "recording-controls",
     "contact",
     "pitch",
+    "pitch-final",
+    "integrated-engine",
+    "integrated-acoustic",
+    "integrated-package",
+    "integrated-audition",
+    "integrated-performance",
+    "integrated-stress",
     "pitch-compare",
     "ring",
     "guide",
@@ -77,6 +85,17 @@ const SUITES: &[&str] = &[
     "i1-path-mutants",
     "i1-capture",
     "i1-review82",
+    "i1-production-numerics",
+    "i1-production-qualification",
+    "i1-production-stress",
+    "i1-production-denormal",
+    "i1-production-audio",
+    "i1-production-controls",
+    "i1-production-mutants",
+    "i1-production-memory",
+    "i1-production-probe",
+    "i1-production-timing",
+    "i1-contract",
     "signed-compare",
     "i1-motion",
     "i1-stationary",
@@ -99,7 +118,7 @@ const SUITES: &[&str] = &[
 ];
 const DEFAULT_OUT: &str = "build/validation-migration/rust";
 
-fn execute(suite: &str, dir: &Path, reference: &Path, explicit_reference: bool) -> Result<Value> {
+fn execute(suite: &str, dir: &Path, reference: &Path) -> Result<Value> {
     match suite {
         "repeatability" => recordings::scoring::run(dir, reference),
         "recordings" => recordings::preflight(dir, reference),
@@ -111,6 +130,17 @@ fn execute(suite: &str, dir: &Path, reference: &Path, explicit_reference: bool) 
         "native" => process::native(dir),
         "package" => package::run(dir),
         "signed-compare" => identity::deadlines::signed(reference),
+        "i1-production-numerics" => identity::production::numerics(dir),
+        "i1-production-qualification" => qualification::production(dir, reference),
+        "i1-production-stress" => identity::resources::stress(dir),
+        "i1-production-denormal" => identity::resources::denormal(dir),
+        "i1-production-audio" => identity::production::listening(dir),
+        "i1-production-controls" => identity::production::controls(dir),
+        "i1-production-mutants" => identity::transaction_mutants::production(dir),
+        "i1-production-memory" => identity::resources::memory(),
+        "i1-production-probe" => identity::resources::timing_probe(dir),
+        "i1-production-timing" => identity::resources::timing(dir),
+        "i1-contract" => identity::stereo::qualify(dir),
         "i1-review82" => identity::deadlines::run(dir),
         "i1-capture" => identity::capture::run(),
         "i1-path-mutants" => identity::paths::run(dir),
@@ -193,6 +223,14 @@ fn execute(suite: &str, dir: &Path, reference: &Path, explicit_reference: bool) 
         ),
         "o1-replay" => observation::run(dir),
         "contact" => contact::run(dir, None),
+        "integrated-performance" | "integrated-stress" => {
+            integrated::timing::run(dir, suite == "integrated-stress")
+        }
+        "integrated-package" => package::boundaries::run(dir),
+        "integrated-audition" => package::audition::run(dir),
+        "integrated-acoustic" => integrated::acoustic::run(dir),
+        "integrated-engine" => integrated::run(dir),
+        "pitch-final" => pitch::final_a2::run(dir),
         "pitch" => pitch::run(dir),
         "pitch-compare" => pitch::differential(dir, reference),
         "guide-compare" => guide::differential(
@@ -205,7 +243,7 @@ fn execute(suite: &str, dir: &Path, reference: &Path, explicit_reference: bool) 
             dir,
             reference,
             suite == "qualification",
-            suite == "differential" || (suite == "qualification" && explicit_reference),
+            matches!(suite, "differential" | "qualification"),
             suite == "o2-qualification",
         ),
         "guide-negative" => guide::negative(dir),
@@ -226,7 +264,7 @@ fn run() -> Result<()> {
     }
     if matches!(suite, "list" | "help" | "--help") {
         println!(
-            "{}\ninspect <suite>\ncompare [reference-dir]",
+            "{}\ninspect <suite>\ninspect-candidate\ncompare [reference-dir]",
             SUITES.join("\n")
         );
         return Ok(());
@@ -234,6 +272,18 @@ fn run() -> Result<()> {
     let root = PathBuf::from(
         env::var_os("ELECTROBOW_VALIDATION_OUT").unwrap_or_else(|| DEFAULT_OUT.into()),
     );
+    if suite == "inspect-candidate" {
+        ensure(
+            args.len() == 1,
+            "inspect-candidate takes the configured evidence root",
+        )?;
+        let report = integrated::review::inspect(&root)?;
+        println!("{}", serde_json::to_string_pretty(&report)?);
+        return ensure(
+            report["all_measured_suites_passed"] == true,
+            "candidate has failed measured suites",
+        );
+    }
     if suite == "artifact" {
         ensure(
             args.len() == 3 && SUITES.contains(&args[1].as_str()),
@@ -279,6 +329,7 @@ fn run() -> Result<()> {
                     | "signed-compare"
                     | "i1-bank-compare"
                     | "qualification"
+                    | "i1-production-qualification"
                     | "differential"
             ) && args.len() == 2),
         "unexpected argument",
@@ -287,9 +338,7 @@ fn run() -> Result<()> {
         args.get(1)
             .map_or("build/validation-migration/reference", String::as_str),
     );
-    publication::run(suite, &root, |dir| {
-        execute(suite, dir, &reference, args.len() == 2)
-    })
+    publication::run(suite, &root, |dir| execute(suite, dir, &reference))
 }
 fn main() -> ExitCode {
     match run() {
