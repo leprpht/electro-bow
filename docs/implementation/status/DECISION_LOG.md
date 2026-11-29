@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-11-29 · Retain the final A2 candidate and hold Stage 11 live evidence
+
+Keep the fractional-period selector and the monophonic target, including the documented close-unison limit. Require a bounded source-band support check that withholds both evidence bits on the reproduced stop-band aliases while preserving the frozen labeled passes. Require public grading to reject the rehashed clock and resource omissions. Review those two corrections before authorizing isolated playable voice control and basic articulation with live A2. Baseline injected S4a retains its prior authority. Keep the deferred Review 9.4 I1 timing gate and all separate preview, integration, listening and release approvals in force. [Review 10 decision](REVIEW_10_FINAL_A2_IMPLEMENTATION.md#evidence-integrity-and-disposition)
+
 ## 2026-11-29 · Owner authorizes independent final A2 and an accelerated playable preview path
 
 Proceed with one private Rust selector and independent Review 10 while isolated I1 timing remains open. The next intended engineering milestone is playable voice control and basic articulation. Experimental integration and the ElectroBow 1.7.0 preview each require separate approval and a preview acceptance contract. Stable 1.7.0 retains formal qualification. [Stage 10](STAGE_10_FINAL_A2_IMPLEMENTATION.md)

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-29 · Review 10 withholds final A2 qualification
+
+Independent replay reproduced the frozen historical octave failures and verified that the final selector repairs them with full labeled coverage. Both start and follow accepted 120,421/120,421 eligible labeled stationary, harmonic, onset and counterexample hops with zero gross errors. Expressive, exact-clock, lifecycle and zero-live-heap checks passed. A pure 7560 Hz stop-band tone at 48 kHz produced 440 Hz starter and follow evidence on 30/30 hops at .03 FS peak. Public inspection also accepted impossible clock fields and omitted resource evidence in coherently rehashed controls. Keep the selected algorithm for the focused R10-1 source-band and R10-2 evidence corrections. Stage 11 live A2 consumption remains held. I1 timing remains deferred. [Independent Review 10](REVIEW_10_FINAL_A2_IMPLEMENTATION.md)
+
 ## 2026-11-29 · Stage 10 private A2 submitted for independent review
 
 The new Rust selector uses fractional period residuals and a windowed fundamental projection. The frozen comparison retains 40,350 historical rows. The separate replay grades 13,450 acquisition/follow results and includes direct-oracle, expressive, DI, allocation, timing and lifecycle evidence. Review owns the close-unison limitation and Stage 11 disposition. [Stage 10 handoff](STAGE_10_FINAL_A2_IMPLEMENTATION.md)
