@@ -29,7 +29,12 @@ extern "C" fn worker(arg: *mut c_void) -> *mut c_void {
     }
     std::ptr::null_mut()
 }
-fn used(work: &mut Work) -> Result<usize> {
+pub(crate) fn watermark<F: FnMut() + Send>(mut task: F) -> Result<usize> {
+    extern "C" fn invoke<F: FnMut()>(raw: *mut c_void) -> *mut c_void {
+        // The caller keeps the task alive and waits for this worker to finish.
+        unsafe { (&mut *raw.cast::<F>())() };
+        std::ptr::null_mut()
+    }
     const BYTES: usize = 1024 * 1024;
     let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
     ensure(page > 0, "stack page size")?;
@@ -53,8 +58,8 @@ fn used(work: &mut Work) -> Result<usize> {
             libc::pthread_create(
                 thread.as_mut_ptr(),
                 &attr,
-                worker,
-                (work as *mut Work).cast(),
+                invoke::<F>,
+                (&mut task as *mut F).cast(),
             )
         } else {
             set
@@ -71,9 +76,16 @@ fn used(work: &mut Work) -> Result<usize> {
         let bytes = std::slice::from_raw_parts(ptr, BYTES);
         let used = BYTES - bytes.iter().position(|&x| x != 0xa5).unwrap_or(BYTES);
         std::alloc::dealloc(ptr, layout);
-        ensure(work.passed, "stack workload")?;
+
         Ok(used)
     }
+}
+fn used(work: &mut Work) -> Result<usize> {
+    let observed = watermark(|| {
+        worker((work as *mut Work).cast());
+    })?;
+    ensure(work.passed, "stack workload")?;
+    Ok(observed)
 }
 pub(super) fn scan(input: &[Host]) -> Result<Value> {
     let mut state = Stereo::prepare(48000.).unwrap();

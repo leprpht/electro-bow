@@ -15,7 +15,7 @@ use std::{
 };
 
 #[cfg(unix)]
-mod stack;
+pub(crate) mod stack;
 struct Measured;
 thread_local! {static COUNTERS:Cell<Option<[usize;5]>>=const {Cell::new(None)};}
 #[cfg(target_os = "macos")]
@@ -60,7 +60,7 @@ unsafe impl GlobalAlloc for Measured {
 }
 #[global_allocator]
 static ALLOC: Measured = Measured;
-fn measure<T>(f: impl FnOnce() -> T) -> (T, [usize; 5]) {
+pub(crate) fn measure<T>(f: impl FnOnce() -> T) -> (T, [usize; 5]) {
     COUNTERS.set(Some([0; 5]));
     let value = f();
     let counts = COUNTERS.replace(None).unwrap();

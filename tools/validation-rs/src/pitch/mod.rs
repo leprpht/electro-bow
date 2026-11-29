@@ -1,3 +1,4 @@
+pub(crate) mod final_a2;
 mod stimulus;
 use crate::{Result, ensure, process};
 use nalgebra::{DMatrix, DVector};
@@ -43,6 +44,7 @@ pub(crate) fn fir(dec: usize) -> Vec<f64> {
     values
 }
 struct Windows {
+    samples: Vec<f64>,
     host: Vec<usize>,
     above: Vec<bool>,
     differences: Vec<f64>,
@@ -145,6 +147,7 @@ fn analysis(x: &[f64], c: &Case) -> Result<Windows> {
         }
     }
     Ok(Windows {
+        samples: z,
         host,
         above,
         differences,
@@ -218,6 +221,7 @@ fn summarize(
     truth: &[f64],
     method: usize,
     mode: usize,
+    final_a2: bool,
 ) -> Result<Value> {
     let fs = f64::from(c.fs);
     let mut times = vec![];
@@ -255,7 +259,9 @@ fn summarize(
             }
         }
     }
-    if mode == 0 {
+    if final_a2 {
+        row["method"] = "final-a2".into();
+    } else if mode == 0 {
         let clean = || {
             freq.len() == eligible
                 && !freq.is_empty()
@@ -356,7 +362,7 @@ pub fn run(out: &Path) -> Result<Value> {
             }
             for method in 0..3 {
                 for mode in 0..2 {
-                    let row = summarize(&c, &w, &rank, &truth, method, mode)?;
+                    let row = summarize(&c, &w, &rank, &truth, method, mode, false)?;
                     serde_json::to_writer(&mut output, &row)?;
                     writeln!(output)?;
                     rows += 1;

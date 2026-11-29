@@ -1,6 +1,8 @@
 //! Six-control production instrument. Per-stream storage is prepared off the audio thread.
 #![forbid(unsafe_code)]
 
+#[allow(dead_code)]
+mod a2;
 mod body;
 #[allow(dead_code)]
 pub(crate) mod i1;

@@ -39,6 +39,7 @@ const SUITES: &[&str] = &[
     "recording-controls",
     "contact",
     "pitch",
+    "pitch-final",
     "pitch-compare",
     "ring",
     "guide",
@@ -215,6 +216,7 @@ fn execute(suite: &str, dir: &Path, reference: &Path) -> Result<Value> {
         ),
         "o1-replay" => observation::run(dir),
         "contact" => contact::run(dir, None),
+        "pitch-final" => pitch::final_a2::run(dir),
         "pitch" => pitch::run(dir),
         "pitch-compare" => pitch::differential(dir, reference),
         "guide-compare" => guide::differential(

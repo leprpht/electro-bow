@@ -575,6 +575,10 @@ pub(crate) fn validate(suite: &str, v: &Value, dir: &Path) -> Result<()> {
     let read =
         |name: &str| -> Result<Value> { crate::evidence::strict(&std::fs::read(dir.join(name))?) };
     match suite {
+        "pitch-final" => ensure(
+            crate::pitch::final_a2::grade(dir)? == *v,
+            "final pitch result contract",
+        )?,
         "i1-production-controls" => {
             required(&[
                 "joined_frames",
