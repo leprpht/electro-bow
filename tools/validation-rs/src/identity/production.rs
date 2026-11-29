@@ -578,7 +578,10 @@ pub(crate) fn validate(suite: &str, v: &Value, dir: &Path) -> Result<()> {
         "integrated-performance" | "integrated-stress" => {
             crate::integrated::timing::grade(dir, v, suite == "integrated-stress")?
         }
-        "integrated-engine" => crate::integrated::grade(v)?,
+        "integrated-acoustic" => crate::integrated::acoustic::grade(dir, v)?,
+        "integrated-package" => crate::package::boundaries::grade(v)?,
+        "integrated-audition" => crate::package::audition::grade(dir, v)?,
+        "integrated-engine" => crate::integrated::grade(dir, v)?,
         "pitch-final" => ensure(
             crate::pitch::final_a2::grade(dir)? == *v,
             "final pitch result contract",

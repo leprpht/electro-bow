@@ -152,7 +152,7 @@ fn cell(dir: &Path, fs: u32, b: usize, seconds: u64, mixed: bool) -> Result<Valu
                     || fs == 192000 && summary.mean_cpu_fraction >= 0.2));
         rows.push(json!({"block":block,"distribution":summary,"unresolved":unresolved,"within_budget":passed}));
     }
-    let value = json!({"rate":fs,"hint":b,"mixed":mixed,"seconds":seconds,"elapsed_ns":elapsed,"reset_calls":resets,"peak":peak,
+    let value = json!({"rate":fs,"hint":b,"mixed":mixed,"vst3_max_samples":if mixed{8193}else{b},"seconds":seconds,"elapsed_ns":elapsed,"reset_calls":resets,"peak":peak,
         "bracket_medians_ns":overhead.map(|mut v|{v.sort_unstable();v[128]}),"thread_resolution_ns":res,"rows":rows,"misses":miss,"histograms":hist});
     evidence::atomic(&dir.join(format!("cell-{fs}-{b}.json")), &value)?;
     Ok(

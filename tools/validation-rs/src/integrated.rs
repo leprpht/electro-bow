@@ -1,4 +1,5 @@
 //! Actual live renderer and independent delivered-signal measurements.
+pub mod acoustic;
 pub mod timing;
 use crate::{Result, ensure, evidence, identity::resources, numerics};
 use electrobow_dsp::{InstrumentControls, i1_replay::integrated_replay::Stream};
@@ -297,7 +298,44 @@ pub fn run(dir: &Path) -> Result<Value> {
     let musical = musical(dir)?;
     Ok(json!({"memory":memory,"musical":musical,"recorded_low_e":recorded_low_e()?}))
 }
-pub fn grade(v: &Value) -> Result<()> {
+pub fn grade(dir: &Path, v: &Value) -> Result<()> {
+    for key in ["musical", "memory"] {
+        let saved: Value =
+            serde_json::from_slice(&std::fs::read(dir.join(format!("{key}.json")))?)?;
+        ensure(saved == v[key], "integrated measurement join")?;
+    }
+    let reference = &v["recorded_low_e"];
+    ensure(
+        reference["rate"] == 44100
+            && reference["source_hash"]
+                == "100c059da02e2c3be673ed756f0f05858afc698765e7402d4ec9faae41e0c832"
+            && reference["first_two_seconds_launches"] == json!([58299]),
+        "recorded Low E launch",
+    )?;
+    let mut rates = vec![32000., 44100., 48000., 96000., 192000.];
+    rates.extend(
+        (40000..=192000)
+            .step_by(8000)
+            .map(|n| f64::from(n).next_down()),
+    );
+    let rows = v["memory"]["rates"].as_array().ok_or("memory rates")?;
+    ensure(rows.len() == rates.len(), "rate inventory")?;
+    for (r, fs) in rows.iter().zip(rates) {
+        let bytes = |k: &str| r[k].as_u64().ok_or("prepared allocation field");
+        let a = bytes("analysis")?;
+        ensure(
+            r["fs"] == fs
+                && r["capacity"] == 8192
+                && a == bytes("inline")? + bytes("analysis_heap")?
+                && bytes("physical_rings")? == 4 * ((fs / 65.).ceil() as u64 + 4) * 8
+                && bytes("total")? == a + bytes("physical_rings")? + 262144 + 196608 + 65536
+                && r["bands"] == 262144
+                && r["source"] == 196608
+                && r["juce_wet_payload"] == 65536
+                && bytes("rust_allocator_usable")? >= bytes("rust_requested")?,
+            "prepared allocation accounting",
+        )?;
+    }
     let m = &v["memory"];
     ensure(
         m["live_ops"] == json!([0, 0, 0])

@@ -7,7 +7,7 @@ mod body;
 #[allow(dead_code)]
 pub(crate) mod i1;
 mod voice;
-// Prepared physical model is private until controller integration.
+// Internal physical modules are shared by live rendering and component qualification.
 #[cfg_attr(not(test), allow(dead_code))]
 mod friction;
 #[cfg_attr(not(test), allow(dead_code))]
@@ -274,6 +274,10 @@ pub mod integrated_replay {
                 m5: l.m5,
                 generation: stereo.clock.generation,
             }
+        }
+        pub fn carrier(&self, ch: usize) -> (f64, f64) {
+            let lane = &self.physical().stereo.lanes[ch];
+            (lane.observation.wet[3], lane.q[3])
         }
         pub fn protection(&self) -> (f64, f64) {
             (self.0.output.peak, self.0.output.gain)

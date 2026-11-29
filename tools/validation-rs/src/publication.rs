@@ -128,7 +128,11 @@ fn preserve_failed_measurements(suite: &str) -> bool {
     timing_suite(suite)
         || matches!(
             suite,
-            "integrated-performance" | "integrated-stress" | "integrated-engine"
+            "integrated-performance"
+                | "integrated-stress"
+                | "integrated-engine"
+                | "integrated-acoustic"
+                | "integrated-package"
         )
 }
 pub fn inspect(dir: &Path, suite: &str) -> Result<Value> {

@@ -89,3 +89,62 @@ pub fn run(dir: &Path) -> Result<Value> {
     evidence::atomic(&dir.join("manifest.json"), &result)?;
     Ok(result)
 }
+
+pub fn grade(dir: &Path, v: &Value) -> Result<()> {
+    let manifest: Value = serde_json::from_slice(&fs::read(dir.join("manifest.json"))?)?;
+    ensure(
+        manifest == *v
+            && v["version"] == "1.7.0"
+            && v["host_block"] == 127
+            && v["controls_attack_character_noise_saturation_movement_out"]
+                == json!([50., 1., 0.5, 0.5, 0.5, 0.5]),
+        "audition controls/manifest",
+    )?;
+    let root = Path::new("tools/validation/fixtures/acoustic");
+    ensure(
+        evidence::digest(&root.join("ATTRIBUTION.md"))?
+            == evidence::digest(&dir.join("ATTRIBUTION.md"))?,
+        "fixture credits",
+    )?;
+    let excerpts = v["excerpts"].as_array().ok_or("audition inventory")?;
+    ensure(excerpts.len() == SOURCES.len(), "audition count")?;
+    for (r, (name, file, stride)) in excerpts.iter().zip(SOURCES) {
+        ensure(
+            r["excerpt"] == name
+                && r["source"] == file
+                && r["source_stride"] == stride
+                && r["sha256"] == evidence::digest(&root.join(file))?,
+            "audition source identity",
+        )?;
+        let (rate, di) = read(&dir.join(format!("{name}-DI.wav")))?;
+        let (wet_rate, wet) = read(&dir.join(format!("{name}-1.7.0.wav")))?;
+        let peak = wet.iter().map(|v| v.abs()).fold(0., f64::max);
+        ensure(
+            wet_rate == rate
+                && r["sample_rate"] == rate
+                && wet.len() == di.len()
+                && wet.len() > rate as usize
+                && wet.iter().all(|x| x.is_finite())
+                && di.iter().all(|x| x.is_finite())
+                && r["delivered_peak"] == peak
+                && peak <= 0.980001
+                && wet[wet.len() - rate as usize / 30..]
+                    .iter()
+                    .all(|&x| x == 0.)
+                && r["abi_max_difference"]
+                    .as_f64()
+                    .is_some_and(|e| (0. ..=1e-6).contains(&e)),
+            "audition delivery measurements",
+        )?;
+        if name == "g3" {
+            let (old_rate, old) = read(&dir.join("g3-1.6.0.wav"))?;
+            ensure(
+                old_rate == rate
+                    && old.len() == di.len()
+                    && old.iter().zip(&wet).any(|(a, b)| (a - b).abs() > 0.01),
+                "audition previous version",
+            )?;
+        }
+    }
+    Ok(())
+}

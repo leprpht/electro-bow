@@ -1,4 +1,5 @@
 pub mod audition;
+pub mod boundaries;
 use crate::{Result, ensure, evidence, process::check};
 use libloading::Library;
 use serde_json::{Value, json};
