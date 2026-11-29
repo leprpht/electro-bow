@@ -446,3 +446,9 @@ For exact replay on the prepared platform, each arithmetic operation below round
 5. At due publication set `alpha=-expm1(-hop/(fs*(.060-.040*movement)))`. For each component publish `old+alpha*(target-old)`, with zero origin for a fresh authority. Convert held dB to the bank target as `expm1((LN_10*db)/20)`. On each live commit advance the linear bank coefficient by `old+(-expm1(-1/(.015*fs)))*(target-old)`.
 
 Exact comparison uses an offline chronological reconstruction from DI and events. Independent pre-window DC removal, direct phasors, rectangular QR and the four-path bank retain the mathematical checks and their existing tolerances. The source serial high-water mark belongs to each prepared lane through transport reset. A fresh preparation initializes the mark to zero.
+
+### Private FIR staging experiment
+
+For an emission at reset-relative tick T, a lane may retain separately rounded pair products from T−1. With m=16D, the experiment uses the last 32 noncentral pairs i=m−32,…,m−1 only when m>32. Their source ticks are T−i and T−(2m−i). Their lags in the history ending at T−1 are i−1 and 2m−i−1. Both are nonnegative. Missing history supplies positive zero. At T the lane evaluates the direct prefix beginning with pair zero, adds each retained word in increasing i, then adds the center term. The support, center, emission and publication timestamps follow the chronological contract above.
+
+A1 and I1 each have a fixed lane-local product array and a target tick. Zero marks the array invalid. Preparation and transport reset invalidate both targets before processing the new generation. Emission consumes a matching target once and uses the direct path when the target is absent. Wet retirement preserves the conditioned analysis history and its pending FIR work. Qualification of worst-case execution remains an independent exit. [Stage 09.2 measurements](../implementation/status/STAGE_09_2_I1_REALTIME_CLOSURE.md)

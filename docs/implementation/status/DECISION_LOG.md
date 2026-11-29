@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-11-29 · Submit the bounded experiment with the real-time hold
+
+Submit `237b14a` for independent disposition of the event-context repair and the unsuccessful worst-case timing experiment. Charge the full 1,056 bytes and all T−1 work to the candidate. The final trace contains an A2 hop with both lanes closing at a conservative 6.650 µs on a performance core. Keep the 5.208333 µs deadline and the existing candidate, commit, publication and fault clocks. Independent review owns any change to the qualification platform or work schedule. [Stage 09.2 handoff](STAGE_09_2_I1_REALTIME_CLOSURE.md)
+
 ## 2026-11-29 · Close R9-1 and R9-3 and keep private production I1 unqualified
 
 Accept the chronological binary64 capture reference and prepared-lifetime serial ownership. Retain the independent full-window, bank and rectangular QR checks. Keep the existing one-sample deadline, sample schedules and downstream gates. The remaining scope is bounded pre-emission FIR staging with scheduler-correlated measurement of the remaining 192 kHz/B=1 overruns, deterministic miss-context grading at both timing boundaries, and passing sustained evidence on the resulting executable. Baseline injected S4a retains its authorization. [Review 9.1 decision](REVIEW_09_1_I1_PRODUCTION_REMEDIATION.md#decision-and-bounded-next-exit)

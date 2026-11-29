@@ -107,3 +107,14 @@ The isolated Rust replay compares the actual guide commit, O2 returns, bank, pac
 | Reset | Left 100 survives as the source serial floor across reset. Reject 1, duplicate 100 and a stale-generation 101. Accept current-generation 101. Right 7→8 proceeds independently. |
 | Callback and stress | Shared producer and schema 3 inspection rules reconstruct nearest-rank quantiles and exact means from nanosecond frequencies. Reconcile host ticks, callbacks, sample counts, elapsed time, stress event counts and every missed deadline. Keep unresolved misses open. Run six short representative cells before the 420 × 60 s matrix and ten-minute stress exit. |
 | Defective behavior | Retain the twelve established compiled controls and add reassociated projection moment and reset-cleared serial. The strict dependent timing reader must reject failed percentile, mean, histogram, record inventory, attribution and stress event substitutions. |
+
+### Stage 09.2 private real-time experiment
+
+| Predicate | Stage 09.2 check |
+|---|---|
+| FIR words, ownership and latency | Compare every emitted word to the full direct FIR on two lanes, across the qualification rates, uneven rates, decimation boundaries, wraps, warm-up and reset. Check the peer's staged target through lane reset and wet retirement. |
+| A2 lag semantics | Compare every rolling difference, normalized word and rebase cursor to a zero-filled scalar history across warm-up, rebase rotation, wrap and reset. |
+| Public stress miss context | Accept the unmodified schema 3 witness at tick 208. Reject the rehashed 255 masks with reset, an off-position tick and in-range false event fields. Replay the registered workload in the shared grader. |
+| Worst one-sample callback | Retain 5.208333 µs at 192 kHz, T−1 costs, raw misses and conservative scheduler correlation. Run the 420 sustained cells and ten-minute stress only after the short gate passes. |
+
+R9-2 remains open for independent review. [Stage 09.2 measurements and receipt inventory](status/STAGE_09_2_I1_REALTIME_CLOSURE.md)

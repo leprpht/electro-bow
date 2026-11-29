@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-29 · Stage 09.2 submits bounded FIR and callback-context evidence
+
+At executable revision `237b14a`, the two private lane-local FIR stages preserve all 116,212 words in the direct entry comparison and all 185,000 joined lane samples. Prepared analysis/control grew by 1,056 bytes to 62,080. Total peak was 681,024 bytes with zero live heap operations. Actual replay rejects both the Review 9.1 impossible context and in-range false flags at public inspection. Localized A2 rolling/rebase changes reduced the observed dual-close median. The scheduler trace still includes performance-core overruns at the A2 hop, dual closure and pre-emission ticks. The submission retains the R9-2 hold and the existing downstream gates. [Stage 09.2 evidence](STAGE_09_2_I1_REALTIME_CLOSURE.md)
+
 ## 2026-11-29 · Review 9.1 closes capture and reset, retains the real-time hold
 
 Reviewed executable revision `f91b6c0` and handoff `192c23d`. The original runner reproduced the tick-2639 coefficient and tick-4383 product witnesses. The corrected runner passed all five exact chronological stereo fixtures and the per-lane serial reset sequence. The frozen qualification, prepared resource limits, live heap, denormal, compiled defect and shipping regressions passed. The fresh short timing probe retained 6,383 unresolved misses, and separate kernel trace evidence shows 24 one-sample callbacks whose running time exceeded the deadline after uncertainty. Shared timing inspection accepted a coherently rehashed stress miss with impossible event context. Both sustained timing children were deferred. R9-1 and R9-3 close. R9-2 and private isolated production qualification remain open. [Independent review](REVIEW_09_1_I1_PRODUCTION_REMEDIATION.md)
