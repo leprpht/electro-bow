@@ -1,5 +1,9 @@
 # Target architecture for the live bowed-guitar effect
 
+## Implemented 1.7.0 graph
+
+The supported-rate processor now runs A1 and A2, a live A3 controller and a separate bow contact and guide per channel. A first upward level crossing can open an idle lane. An already sounding note requires the documented pick rise for a repick, so a decaying fast-level ripple preserves the held voice. A2 shares its conditioned and decimated sample history with I1. Each host sample advances the controller and the physical tick once. Stereo combines at final protection. An unconfirmed source retains direct output. Launch, hold, replacement, receipt expiry and release occur on the Rust sample clock. The previous body remains available on preparable rates outside 32–192 kHz. [Routing and measured behavior](../implementation/status/STAGE_11_12_INTEGRATED_ENGINE.md) · [Release gates](../implementation/status/ELECTROBOW_1_7_0_RELEASE_READINESS.md)
+
 **Decision.** Keep JUCE as the host adapter and `EbInstrument` as the Rust stream owner. Each input channel drives one monophonic virtual string through continuous Hz, level, articulation and timbre estimates. When a string is identifiable, a nonlinear bow supplies work to two traveling-wave delay arms. An immediate, attack-shaped guitar path carries the pick and material that cannot be tracked. A small parallel body pickup colors the synthesized harmonics. The six existing controls, neutral reconstruction and causal bypass remain available. [Source audit](../research/EXISTING_DSP_AUDIT.md), [model derivation M1–M7](BOWED_STRING_MATHEMATICS.md)
 
 ```text

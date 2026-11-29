@@ -1,5 +1,9 @@
 # O2 acceptance matrix
 
+## 1.7.0 live evidence
+
+The supported-rate VST3 emits the common O1 observation through O2 and I1. Source-paired audition files preserve actual gain and expose linked protection on both FreePats Low E recordings. The gain, harmonic and final-wet criteria below retain their original thresholds. See the measured integrated disposition and outstanding release decisions. [Stage 11–12](status/STAGE_11_12_INTEGRATED_ENGINE.md) · [Release readiness](status/ELECTROBOW_1_7_0_RELEASE_READINESS.md)
+
 Run the Rust `o2-qualification` command and inspect its receipt for the current isolated O2 exit. Review 8.2 governs DSP qualification and stage authorizations. [Qualification commands](VALIDATION_RUST_GUIDE.md#qualification-commands) · [Equivalence matrix](VALIDATION_RUST_EQUIVALENCE_MATRIX.md) · [Review 8.2 authorization](status/REVIEW_08_2_I1_STREAMING_QUALIFICATION.md#final-authorization)
 
 The [O2 specification](../architecture/ELECTROBOW_O2_PICKUP_RESPONSE_SPECIFICATION.md) names the sample taps. The [signed-off V01–V22 matrix](DSP_VALIDATION_PLAN.md#automated-cases-and-acceptance-criteria) retains authority. Stage 06 recorded the offline candidate. Stage 07 replays the same observations through Rust and extends the common-band high note to all seven rates. Independent Review 7 owns the isolated exit. S5 owns complete coloration. S6R owns real streaming, A4 routing, fault recovery and linked output evidence. Each individual failed predicate or missing eligible required observation holds its stage, even if every other case passes. An expected stress failure remains visible by name in strict JSON. [Historical runner](../../tools/validation/o2_qualification.py) · [Independent transfer reference](../../tools/validation/o2_response.py) · [Rust measurements](../../build/stage-07/results.json)

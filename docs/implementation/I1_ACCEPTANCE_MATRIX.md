@@ -1,5 +1,9 @@
 # I1 offline acceptance matrix · submission for Review 8
 
+## 1.7.0 live evidence
+
+The production controller supplies actual capture tokens, bounded receipts, hold/release revocation and per-lane fault retirement. The local run includes integrated allocation counts, recorded DI, separate-epoch gestures and packaged callback costs. The controlled-source recognition, retained isolated real-time policy and full rate/block matrix still require their original evidence or an explicit owner disposition. [Stage 11–12](status/STAGE_11_12_INTEGRATED_ENGINE.md) · [Current gates](status/ELECTROBOW_1_7_0_RELEASE_READINESS.md)
+
 Rust provides the authoritative validation commands. Review 8.2 governs DSP qualification and stage authorizations. [Qualification commands](VALIDATION_RUST_GUIDE.md#qualification-commands) · [Equivalence matrix](VALIDATION_RUST_EQUIVALENCE_MATRIX.md) · [Review 8.2 authorization](status/REVIEW_08_2_I1_STREAMING_QUALIFICATION.md#final-authorization)
 
 Frozen before corrected-output scoring. The original identity distances and events use binary64 before direct, E, Out or protection. Stage 08.3 also grades the emitted pre-link conversion. All measurements keep individual failures. Synthetic controls exercise a mechanism. Independent natural identity and V22 remain separate decisions.

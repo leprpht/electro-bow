@@ -5,6 +5,22 @@ All notable changes to ElectroBow are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0]
+
+### Changed
+
+- Single guitar notes can now drive a sustained bowed string. Bow Character blends the picked sound into the modeled pickup response as the note is recognized. Attack sets how quickly the bowed sound comes forward.
+- Pitch tracking checks for energy in the guitar analysis band before starting a stroke. Isolated high-frequency tones leave the bowed voice idle.
+- Bends, vibrato and continuous slides retune the sounding string. A distinct repick starts a fresh stroke. Muting releases the note, and a fading input has a finite hold.
+- Noise adjusts the brightness of the modeled pickup. Saturation adjusts bow pressure. Spectral Movement controls how quickly the bowed tone follows supported changes in the guitar's harmonics.
+- The six automation IDs and saved-session readers are preserved. Existing presets can sound different through the new engine.
+
+### Compatibility and limitations
+
+- The bowed engine operates at 32–192 kHz and follows one note per input channel. Chords and close intervals can give ambiguous results. When pitch support is insufficient for a new stroke, the Attack-shaped guitar remains audible.
+- The first bowed response takes time to acquire. Some recorded attacks, including low E, take longer. Other supported host rates use the previous timbral processor.
+- The host reports zero fixed latency and a 1.25-second tail at synthesis rates. The locally tested package is a universal macOS VST3. Qualification and owner listening are recorded in the [release-readiness assessment](docs/implementation/status/ELECTROBOW_1_7_0_RELEASE_READINESS.md).
+
 ## [1.6.0] - 2026-11-22
 
 ### Changed

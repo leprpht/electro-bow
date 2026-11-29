@@ -1,5 +1,9 @@
 # Start here to implement bowed ElectroBow
 
+## Local 1.7.0 candidate
+
+Begin a review at the JUCE instrument callback, then follow Rust instrument ingestion, A2, A3 and the live I1 stereo tick. The legacy graph serves other preparable rates and is needed for compatibility. The local artifact and eight paired auditions can be tested from a fresh extraction. Use the recorded build and runner revisions when reproducing evidence. The owner retains independent review, listening and publication decisions. [Integrated graph](status/STAGE_11_12_INTEGRATED_ENGINE.md) · [Release handoff](status/ELECTROBOW_1_7_0_RELEASE_READINESS.md)
+
 Build a real-time guitar audio effect. The input supplies a continuous pitch trajectory and evidence of a stroke. The virtual bow keeps doing work on a modeled string as the pick decays. The direct guitar, its amplitude and spectral balance retain aspects of the player and pickup. One voice per audio channel is the release scope. All analysis, gesture state, fractional delays, contact, mixing and memory ownership belong in Rust.
 
 ## Which document decides what

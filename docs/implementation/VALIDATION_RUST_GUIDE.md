@@ -1,5 +1,9 @@
 # Rust validation guide
 
+## Reproducing the local 1.7.0 evidence
+
+Run `pitch-final`, `integrated-engine`, `integrated-acoustic`, `integrated-audition`, `integrated-package`, `integrated-performance` and `integrated-stress` individually with the Release validator. Use the same executable for `inspect SUITE`. Set `ELECTROBOW_VALIDATION_OUT` to a separate evidence root. The audition and package suites use the extracted universal bundle at `build/1.7.0/extracted/ElectroBow.vst3` and the native Release validation host. Timing uses the staged universal image with the same SHA-256. Audition and fallback comparison also require the saved 1.6.0 comparison bundle and the licensed fixture corpus. The timing suites are intended to run alone. Seven practical cells run at least one elapsed minute each, and mixed stress takes ten elapsed minutes. The reader reconstructs distributions and miss classifications from the retained cells. A failed timing receipt retains the measurements. After all nine qualified children exist at a common product and runner revision, run `inspect-candidate` on that evidence root. It rechecks the public receipts, image digests, stereo delivery and audition protection. It prints the aggregate and exits nonzero when a measured gate failed. [Revisions, paths and results](status/ELECTROBOW_1_7_0_RELEASE_READINESS.md)
+
 Run from the ElectroBow repository root. Install the toolchain in `rust-toolchain.toml`. The non-shipping workspace has its own lockfile. A fresh machine needs one dependency fetch.
 
 ```sh

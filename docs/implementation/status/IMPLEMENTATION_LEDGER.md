@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-29 · Local ElectroBow 1.7.0 candidate
+
+Closed the two Review 10 corrections locally, shared the exact analysis histories, integrated the supported-rate physical path, preserved the legacy ABI and built a universal macOS VST3. Captured real callback timing, allocation observations and common-gain DI audition files. The owner will conduct the comprehensive independent review. [A2 closure](STAGE_10_1_A2_CLOSURE.md) · [Integrated implementation](STAGE_11_12_INTEGRATED_ENGINE.md) · [Readiness and unresolved gates](ELECTROBOW_1_7_0_RELEASE_READINESS.md)
+
 ## 2026-11-29 · Review 10 withholds final A2 qualification
 
 Independent replay reproduced the frozen historical octave failures and verified that the final selector repairs them with full labeled coverage. Both start and follow accepted 120,421/120,421 eligible labeled stationary, harmonic, onset and counterexample hops with zero gross errors. Expressive, exact-clock, lifecycle and zero-live-heap checks passed. A pure 7560 Hz stop-band tone at 48 kHz produced 440 Hz starter and follow evidence on 30/30 hops at .03 FS peak. Public inspection also accepted impossible clock fields and omitted resource evidence in coherently rehashed controls. Keep the selected algorithm for the focused R10-1 source-band and R10-2 evidence corrections. Stage 11 live A2 consumption remains held. I1 timing remains deferred. [Independent Review 10](REVIEW_10_FINAL_A2_IMPLEMENTATION.md)
