@@ -114,6 +114,7 @@ const SUITES: &[&str] = &[
     "o1-compare",
     "native",
     "package",
+    "package-legacy",
     "compare",
 ];
 const DEFAULT_OUT: &str = "build/validation-migration/rust";
@@ -129,6 +130,7 @@ fn execute(suite: &str, dir: &Path, reference: &Path) -> Result<Value> {
         "o1-state" => mutations::state_parity(dir),
         "native" => process::native(dir),
         "package" => package::run(dir),
+        "package-legacy" => package::legacy(dir),
         "signed-compare" => identity::deadlines::signed(reference),
         "i1-production-numerics" => identity::production::numerics(dir),
         "i1-production-qualification" => qualification::production(dir, reference),

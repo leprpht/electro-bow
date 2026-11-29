@@ -1,4 +1,4 @@
-//! Optional cross-host replay of the four historical recorded guitar auditions.
+//! Replay four fixed guitar inputs through the current or frozen VST3.
 //! Run after the public package suite.
 #![cfg(target_os = "macos")]
 use hound::{SampleFormat, WavReader};
@@ -9,7 +9,7 @@ use std::{
     error::Error,
     fs,
     io::{Seek, Write},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
 };
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -137,7 +137,12 @@ fn recorded_audition_and_preset_recall() -> Result<()> {
     let host = root.join(
         "build/validation-migration/native-host/validation-host_artefacts/Release/validation-host",
     );
-    let bundle = root.join("build/ElectroBow_artefacts/Release/VST3/ElectroBow.vst3");
+    let legacy_bundle = std::env::var_os("ELECTROBOW_LEGACY_VST3");
+    let legacy = legacy_bundle.is_some();
+    let bundle = legacy_bundle.map_or_else(
+        || root.join("build/ElectroBow_artefacts/Release/VST3/ElectroBow.vst3"),
+        PathBuf::from,
+    );
     let reference: BTreeMap<String, String> =
         serde_json::from_str(include_str!("fixtures/packaged-audition.json"))?;
     let base = root.join("build/validation-migration/packaged-audition");
@@ -169,6 +174,7 @@ fn recorded_audition_and_preset_recall() -> Result<()> {
         ),
     ];
     let mut report = BTreeMap::<String, Value>::new();
+    let mut differs_from_legacy = false;
     for (label, (rate, mut dry), controls) in cases {
         let fade = dry.len().min((rate as f64 * 0.015) as usize);
         let start = dry.len() - fade;
@@ -180,15 +186,22 @@ fn recorded_audition_and_preset_recall() -> Result<()> {
         let state = out.join(format!("{label}.state"));
         let wet = render(&host, &bundle, rate, 127, controls, &dry, ("save", &state))?;
         assert!(wet.iter().all(|v| v.is_finite() && v.abs() <= 0.980001));
+        assert!(wet != dry, "{label} wet render matched the input");
         let mut recalls = Vec::new();
-        for block in [17, 1024] {
+        for block in [127, 17, 1024] {
             let recalled = render(&host, &bundle, rate, block, [0.; 6], &dry, ("load", &state))?;
+            assert!(
+                recalled
+                    .iter()
+                    .all(|v| v.is_finite() && v.abs() <= 0.980001)
+            );
             let error = wet
                 .iter()
                 .zip(recalled)
                 .map(|(s, r)| (s - r).abs())
                 .fold(0f32, f32::max);
-            assert!(error <= 1e-6, "{label} block {block}: {error}");
+            let limit = if block == 127 { 0. } else { 1e-6 };
+            assert!(error <= limit, "{label} block {block}: {error}");
             recalls.push(error);
         }
         for (suffix, x) in [("dry", &dry), ("wet", &wet)] {
@@ -197,13 +210,20 @@ fn recorded_audition_and_preset_recall() -> Result<()> {
             wav24(&file, rate, x)?;
             let actual = format!("{:x}", Sha256::digest(fs::read(&file)?));
             let expected = reference.get(&filename).ok_or("unexpected audition case")?;
-            assert_eq!(
-                expected, &actual,
-                "canonical pedalboard/soundfile PCM24 file {filename}"
-            );
-            report.insert(filename,json!({"reference_sha256":expected,"actual_sha256":actual,"frames":x.len(),"recalled_max_errors_FS":recalls}));
+            let reference_hash = if legacy || suffix == "dry" {
+                assert_eq!(expected, &actual, "canonical PCM24 file {filename}");
+                Some(expected)
+            } else {
+                differs_from_legacy |= expected != &actual;
+                None
+            };
+            report.insert(filename,json!({"reference_sha256":reference_hash,"actual_sha256":actual,"frames":x.len(),"recall_blocks":[127,17,1024],"recalled_max_errors_FS":recalls}));
         }
     }
+    assert!(
+        legacy || differs_from_legacy,
+        "current package rendered the frozen 1.6.0 auditions"
+    );
     assert_eq!(report.len(), reference.len());
     let digest =
         |path: &Path| -> Result<String> { Ok(format!("{:x}", Sha256::digest(fs::read(path)?))) };

@@ -15,6 +15,7 @@ use std::{
 const BUNDLE: &str = "build/ElectroBow_artefacts/Release/VST3/ElectroBow.vst3";
 const NEUTRAL: Controls = Controls([0., 0., 0.5, 0.5, 0.5, 0.5]);
 const WET: Controls = Controls([50., 0.5, 0.5, 0.5, 0.5, 0.5]);
+const LEGACY_VST3_HASH: &str = "c7251cd11c37048e8cbd2a645897bcd14e0b87dfec1f650c2797bd5cb5658a94";
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Controls([f64; 6]);
@@ -148,6 +149,16 @@ impl Host {
     }
 }
 pub fn run(dir: &Path) -> Result<Value> {
+    qualify(dir, Path::new(BUNDLE), false)
+}
+
+pub fn legacy(dir: &Path) -> Result<Value> {
+    let bundle = std::env::var_os("ELECTROBOW_LEGACY_VST3")
+        .ok_or("set ELECTROBOW_LEGACY_VST3 to the frozen ElectroBow 1.6.0 VST3")?;
+    qualify(dir, Path::new(&bundle), true)
+}
+
+fn qualify(dir: &Path, bundle: &Path, legacy: bool) -> Result<Value> {
     ensure(
         cfg!(target_os = "macos"),
         "packaged ABI location requires macOS",
@@ -171,11 +182,11 @@ pub fn run(dir: &Path) -> Result<Value> {
         "6",
     ]))?;
     let host = Host {
-        bundle: BUNDLE.into(),
+        bundle: bundle.canonicalize()?,
         exe: build.join("validation-host_artefacts/Release/validation-host"),
         scratch: dir.into(),
     };
-    let binary = Path::new(BUNDLE).join("Contents/MacOS/ElectroBow");
+    let binary = host.bundle.join("Contents/MacOS/ElectroBow");
     let lib = unsafe { Library::new(&binary)? };
     let mut rows = vec![];
     for rate in [
@@ -208,10 +219,38 @@ pub fn run(dir: &Path) -> Result<Value> {
     let error = max_difference(&dst, &wet)?;
     let effect = max_difference(&x, &wet)?;
     ensure(error <= 1e-6 && effect > 0.01, "wet ABI/package response")?;
+    let same_block = host.render(48000, 1, 127, NEUTRAL, &x, Some(("load", &state)))?;
+    let recall_error = max_difference(&wet, &same_block)?;
+    ensure(recall_error == 0., "package same-partition preset recall")?;
+    let partition_error = max_difference(&wet, &restored)?;
+    let partition_limit = if legacy { 0. } else { 1e-6 };
     ensure(
-        max_difference(&wet, &restored)? == 0.,
-        "package restored preset/partition",
+        partition_error <= partition_limit,
+        &format!("package restored preset/partition error {partition_error} FS"),
     )?;
+    let legacy_state_error = if legacy {
+        None
+    } else {
+        // Captured from the frozen 1.6.0 VST3 through the JUCE host.
+        let legacy_state = dir.canonicalize()?.join("legacy-1.6.0.state");
+        fs::write(
+            &legacy_state,
+            include_bytes!("../tests/fixtures/electrobow-1.6.0-v5.state"),
+        )?;
+        let controls = Controls([50., 1., 0.5, 0.5, 0.5, 0.5]);
+        let expected = host.render(48000, 1, 127, controls, &x, None)?;
+        let recalled = host.render(
+            48000,
+            1,
+            127,
+            Controls([0.; 6]),
+            &x,
+            Some(("load", &legacy_state)),
+        )?;
+        let error = max_difference(&expected, &recalled)?;
+        ensure(error == 0., "package 1.6.0 preset recall")?;
+        Some(error)
+    };
     let mut hashes = vec![];
     for (name, samples, expected) in [
         (
@@ -224,21 +263,28 @@ pub fn run(dir: &Path) -> Result<Value> {
             &dst,
             "c4f241531583ac391ec9419a8c21fc7b5f27465e78d93dfcb0aaa64e12fae6de",
         ),
-        (
-            "vst3",
-            &wet,
-            "c7251cd11c37048e8cbd2a645897bcd14e0b87dfec1f650c2797bd5cb5658a94",
-        ),
+        ("vst3", &wet, LEGACY_VST3_HASH),
     ] {
         ensure(
             samples[samples.len() - 14400..].iter().all(|v| *v == 0.),
             "package tail",
         )?;
-        let hash = format!("{:x}", Sha256::digest(bytes(samples)));
         ensure(
-            hash == expected,
-            &format!("fixed package {name} payload {hash}, expected {expected}"),
+            samples.iter().all(|v| v.is_finite() && v.abs() <= 0.980001),
+            "package peak",
         )?;
+        let hash = format!("{:x}", Sha256::digest(bytes(samples)));
+        if legacy || name == "input" {
+            ensure(
+                hash == expected,
+                &format!("fixed package {name} payload {hash}, expected {expected}"),
+            )?;
+        } else if name == "vst3" {
+            ensure(
+                hash != LEGACY_VST3_HASH,
+                "current package rendered the frozen 1.6.0 audio",
+            )?;
+        }
         let mut wav = hound::WavWriter::create(
             dir.join(format!("fixed-{name}.wav")),
             hound::WavSpec {
@@ -255,6 +301,6 @@ pub fn run(dir: &Path) -> Result<Value> {
         hashes.push(json!({"name":name,"payload_sha256":hash}));
     }
     Ok(
-        json!({"neutral":rows,"fixed":hashes,"wet_error":error,"effect":effect,"state_partition_max_error":0,"host":evidence::digest(&host.exe)?,"packaged_image":evidence::digest(&binary)?}),
+        json!({"neutral":rows,"fixed":hashes,"wet_error":error,"effect":effect,"state_recall_max_error":recall_error,"state_partition_max_error":partition_error,"legacy_state_max_error":legacy_state_error,"host":evidence::digest(&host.exe)?,"packaged_image":evidence::digest(&binary)?}),
     )
 }

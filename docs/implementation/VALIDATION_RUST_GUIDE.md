@@ -110,7 +110,9 @@ The default comparison directory is `build/validation-migration/reference`. On a
 
 The Build and test workflow compiles and exercises the validation workspace on each platform. A manual workflow dispatch also runs the full Rust regression on macOS with Git history for O1 private-state replay. Its artifact contains the aggregate receipt, child inventory and failure logs. A local `differential` additionally requires the original frozen run. Hosted execution of the new workflow is pending.
 
-On macOS, after `"$v" package`, run the optional recorded guitar regression with `cargo test --release --locked --offline --manifest-path tools/validation-rs/Cargo.toml --test packaged_recordings -- --ignored --nocapture`. It recreates all four original auditions from the recorded sources, checks all eight PCM24 containers against frozen SHA-256 values, reloads each fresh state at two other block sizes and prints the directory containing the WAVs and comparison receipt. The original cross-host generator runs as part of the frozen replay.
+On macOS, after `"$v" package`, run the recorded guitar regression with `cargo test --release --locked --offline --manifest-path tools/validation-rs/Cargo.toml --test packaged_recordings -- --ignored --nocapture`. It renders four fixed guitar inputs through the current VST3, verifies the dry PCM24 hashes and checks bounded wet output, exact same-block recall and recall within `1e-6` FS across block sizes. It prints the directory containing the WAVs and comparison receipt.
+
+For bitwise replay of the frozen 1.6.0 audio, set `ELECTROBOW_LEGACY_VST3` to the absolute path of the historical VST3. Run `"$v" package-legacy` and the same recorded guitar command with that variable set to check the historical payloads. The `electrobow-1.6.0-v5.state` fixture was captured through the JUCE validation host from the 1.6.0 VST3 using Attack 50, Bow Character 1 and 0.5 for the other four controls. The current package check loads that state with all host controls initially zero and compares the audio with a render made using the saved settings.
 
 ## Stage 08.3 qualification
 
