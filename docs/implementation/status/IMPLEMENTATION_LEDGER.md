@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-29 · Review 9.4 closes the shared interval finding and retains the I1 hold
+
+Independent public inspection reproduced the old disjoint-span acceptance, rejected the same rehashed receipt with the corrected runner and accepted the unchanged mixed control. Both 21-row probes failed mandatory timing. The baseline exceeded the 192 kHz/B=17 percentile and retained three unresolved misses. Same-session trace reconstruction established four running-time overruns under the recorded conditions and left two traced misses unresolved. The production parent remains failed, with 0 of 421 matching sustained cells and 0 of 600 mixed stress seconds. R9-2 remains open. [Independent Review 9.4](REVIEW_09_4_I1_CONTROLLED_QUALIFICATION.md)
+
 ## 2026-11-29 · Stage 09.4 controlled I1 measurements
 
 The public stress inspector rejected the rehashed disjoint B=64 clock pair and accepted the original mixed receipt. Both 21-row probes retained every diagnostic and mandatory miss. The untraced 192 kHz/B=17 moving p99.9 was 72.875 µs against 44.271 µs. Same-session scheduler correlation of the traced probe's nine thread-clock ambiguities established three sufficient non-running contributions and four running-time overruns. Two callbacks remain unresolved. Both long exits remain gated pending independent Review 9.4. [Controlled qualification](STAGE_09_4_I1_CONTROLLED_QUALIFICATION.md)
