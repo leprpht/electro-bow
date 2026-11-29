@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-29 · Independent integrated 1.7.0 review
+
+Reviewed the final production source at `eeb8a93` and the local universal VST3 from review entry `558d667`. R10-1 and R10-2 close. Fresh live, acoustic, memory, native and extracted-package checks support owner audition on the tested local Mac at conventional settings. Practical performance fails the actual-B≥16 policy at 192 kHz/B=16 and B=17 in both sessions. The existing macOS package CI runs fail against the new image, and the integrated stress reader accepts a rehashed impossible lifecycle and miss inventory. The 600-second packaged timing run itself reconciles to zero misses, with same-session heap and lifecycle instrumentation outstanding. Isolated I1 qualification, the remaining integrated rows, controlled recognition and V22 remain open. Require one focused correction assignment before public release. [Independent review](REVIEW_ELECTROBOW_1_7_0_RELEASE_READINESS.md)
+
 ## 2026-11-29 · Local ElectroBow 1.7.0 candidate
 
 Closed the two Review 10 corrections locally, shared the exact analysis histories, integrated the supported-rate physical path, preserved the legacy ABI and built a universal macOS VST3. Captured real callback timing, allocation observations and common-gain DI audition files. The owner will conduct the comprehensive independent review. [A2 closure](STAGE_10_1_A2_CLOSURE.md) · [Integrated implementation](STAGE_11_12_INTEGRATED_ENGINE.md) · [Readiness and unresolved gates](ELECTROBOW_1_7_0_RELEASE_READINESS.md)

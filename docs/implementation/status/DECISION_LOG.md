@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-11-29 · Independent review closes R10 and retains the 1.7.0 release hold
+
+Close R10-1 on the reproduced source-band witnesses and the preserved full labeled observations. Close R10-2 on the two rehashed public-reader counterexamples and the unchanged positive. The independent recommendation supports local owner audition and requires focused correction of the 1.7.0 package CI, the measured 192 kHz/B=16 and B=17 misses, and the integrated stress receipt and observations before public release. The existing gates remain in force. Isolated I1, remaining integrated qualification, controlled source recognition and V22 are still open. Any stable release exception or publication requires an explicit owner decision. [Independent review and owner decisions](REVIEW_ELECTROBOW_1_7_0_RELEASE_READINESS.md#17-owner-decisions-and-recommendation)
+
 ## 2026-11-29 · Owner requests an integrated local 1.7.0 review candidate
 
 Proceed through local physical integration, package qualification and engineering auditions under the owner's implementation assignment. Keep the proven A3 endpoint launch in the candidate after the G1 operating-point trial produced octave errors. Preserve the original real-time, acoustic and listening gates for independent review. No release exception has been granted. [Measurements and decision points](ELECTROBOW_1_7_0_RELEASE_READINESS.md)
