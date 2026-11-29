@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-11-29 · Retain the private I1 qualification hold under the approved envelope
+
+Accept the direct FIR, localized lag change and functional and resource evidence. Withhold isolated production I1 qualification on the mandatory moving and collision timings. Require exact shared stress clock endpoints in inspection, a passing mandatory short gate and the existing sustained matrix, mixed stress and terminal parent exits. Retain the historical B=1 failures and the diagnostic scope of actual B=1…15. Baseline injected S4a keeps its authorization. Final A2 and downstream integration and release retain their gates. [Review 9.3 decision](REVIEW_09_3_I1_FINAL_QUALIFICATION.md)
+
 ## 2026-11-29 · Owner approves the actual-callback timing envelope
 
 > I approve the B≥16 real-time qualification policy, retaining full functional support for smaller blocks and the existing sample-rate range.

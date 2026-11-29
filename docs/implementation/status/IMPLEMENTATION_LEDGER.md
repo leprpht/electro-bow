@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-29 · Review 9.3 withholds isolated production I1 qualification
+
+The independent replay of the selected Release runner reproduced all 185,000 exact lane samples. Under the owner-approved actual B≥16 envelope, it recorded four unresolved mandatory misses across 176.4 and 192 kHz/B=17 moving and 192 kHz/B=16 collision. The submission also exceeded the 192 kHz/B=17 p99.9 limit. Both long children remain deferred. A rehashed synthetic stress receipt with disjoint absolute intervals passed inspection. R9-2 performance remains open. R9-1, R9-3 and timing-event context remain closed. [Independent Review 9.3](REVIEW_09_3_I1_FINAL_QUALIFICATION.md)
+
 ## 2026-11-29 · Stage 09.3 submits the selected I1 under the approved envelope
 
 At executable revision `8c9e34c`, direct FIR and localized lag maintenance passed exact chronological delivery, independent references, lifecycle, partition, resource, compiled defect and frozen qualification checks. The stream recovered 1,056 inline bytes, with 61,024 bytes analysis/control, 679,968 bytes total and 0/0/0 live heap operations. All 21 short timing rows completed. The mandatory 192 kHz/B=17 moving p99.9 was 46.791 µs against a strict 44.271 µs limit. Two B=17 moving misses and one B=16 collision miss remain unresolved. The failed probe retains 25 digest-bound artifacts. The parent deferred 421 sustained cells and ten-minute stress. Private production I1 remains unqualified pending independent Review 9.3. [Submission](STAGE_09_3_I1_FINAL_QUALIFICATION.md)
