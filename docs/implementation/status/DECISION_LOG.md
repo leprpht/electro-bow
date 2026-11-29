@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-11-29 · Close event-context inspection and refer the timing envelope to the owner
+
+Accept deterministic producer and inspector context grading. Preserve the existing failed timing disposition and the independent R9-1 and R9-3 closures. Recommend the localized A2 lag change with the entry direct FIR based on the matched collision workloads and 1,056-byte staging cost. Seek an explicit owner decision on mandatory timing at actual B≥16 on documented reference hardware, with B=1…15 measured diagnostically and the full functional contract in force. Until approval, the existing one-sample performance gate governs. No sustained exit, shipping integration or final A2 selection is authorized by this review. Baseline injected S4a keeps its existing authorization. [Review 9.2 decision](REVIEW_09_2_I1_REALTIME_CLOSURE.md#owner-decision)
+
 ## 2026-11-29 · Submit the bounded experiment with the real-time hold
 
 Submit `237b14a` for independent disposition of the event-context repair and the unsuccessful worst-case timing experiment. Charge the full 1,056 bytes and all T−1 work to the candidate. The final trace contains an A2 hop with both lanes closing at a conservative 6.650 µs on a performance core. Keep the 5.208333 µs deadline and the existing candidate, commit, publication and fault clocks. Independent review owns any change to the qualification platform or work schedule. [Stage 09.2 handoff](STAGE_09_2_I1_REALTIME_CLOSURE.md)

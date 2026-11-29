@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-29 · Review 9.2 closes timing-context inspection and retains the performance hold
+
+Reviewed entry `97d2146`, executable `237b14a` and handoff `4a77142`. Reproduced 116,212 identical FIR words at 65 rates, the exact 185,000-sample joined replay and the rehashed public stress controls. R9-1 and R9-3 stay closed. R9-2 timing-context inspection closes. At 192 kHz/B=1, tick 20561 ran for 7.167 µs on a performance core with a 6.650 µs conservative lower bound against 5.208333 µs. The short probe failed with 4,786 unresolved misses and both sustained children remain deferred. Recommend retaining the localized lag change and direct FIR. The B≥16 timing envelope requires explicit owner approval. Private I1 remains unqualified and shipping integration remains gated. Baseline injected S4a and the independent final-A2 blocker retain their dispositions. [Independent review](REVIEW_09_2_I1_REALTIME_CLOSURE.md)
+
 ## 2026-11-29 · Stage 09.2 submits bounded FIR and callback-context evidence
 
 At executable revision `237b14a`, the two private lane-local FIR stages preserve all 116,212 words in the direct entry comparison and all 185,000 joined lane samples. Prepared analysis/control grew by 1,056 bytes to 62,080. Total peak was 681,024 bytes with zero live heap operations. Actual replay rejects both the Review 9.1 impossible context and in-range false flags at public inspection. Localized A2 rolling/rebase changes reduced the observed dual-close median. The scheduler trace still includes performance-core overruns at the A2 hop, dual closure and pre-emission ticks. The submission retains the R9-2 hold and the existing downstream gates. [Stage 09.2 evidence](STAGE_09_2_I1_REALTIME_CLOSURE.md)
