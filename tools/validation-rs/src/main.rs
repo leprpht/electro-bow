@@ -264,7 +264,7 @@ fn run() -> Result<()> {
     }
     if matches!(suite, "list" | "help" | "--help") {
         println!(
-            "{}\ninspect <suite>\ncompare [reference-dir]",
+            "{}\ninspect <suite>\ninspect-candidate\ncompare [reference-dir]",
             SUITES.join("\n")
         );
         return Ok(());
@@ -272,6 +272,18 @@ fn run() -> Result<()> {
     let root = PathBuf::from(
         env::var_os("ELECTROBOW_VALIDATION_OUT").unwrap_or_else(|| DEFAULT_OUT.into()),
     );
+    if suite == "inspect-candidate" {
+        ensure(
+            args.len() == 1,
+            "inspect-candidate takes the configured evidence root",
+        )?;
+        let report = integrated::review::inspect(&root)?;
+        println!("{}", serde_json::to_string_pretty(&report)?);
+        return ensure(
+            report["all_measured_suites_passed"] == true,
+            "candidate has failed measured suites",
+        );
+    }
     if suite == "artifact" {
         ensure(
             args.len() == 3 && SUITES.contains(&args[1].as_str()),

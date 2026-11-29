@@ -1,5 +1,6 @@
 //! Actual live renderer and independent delivered-signal measurements.
 pub mod acoustic;
+pub mod review;
 pub mod timing;
 use crate::{Result, ensure, evidence, identity::resources, numerics};
 use electrobow_dsp::{InstrumentControls, i1_replay::integrated_replay::Stream};
