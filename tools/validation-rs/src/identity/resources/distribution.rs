@@ -165,6 +165,11 @@ pub struct Row {
     pub rate: u32,
     pub block: usize,
     pub activity: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
+    // Absolute event tick and the wall duration of its enclosing callback.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub collision_samples: Vec<(u64, u64)>,
     pub histogram: Histogram,
     pub collision_histograms: BTreeMap<String, Histogram>,
     pub summary: Summary,
@@ -183,7 +188,12 @@ impl Row {
     pub fn filename(&self) -> String {
         format!("{}-{}-{}.misses.json", self.rate, self.block, self.activity)
     }
-    pub fn grade(&self, dir: &Path) -> Result<Vec<Miss>> {
+    pub fn grade(
+        &self,
+        dir: &Path,
+        current: bool,
+        failures: &mut Vec<String>,
+    ) -> Result<Vec<Miss>> {
         let s = summarize(&self.histogram, self.block, self.rate)?;
         ensure(self.summary == s, "reconstructed callback distribution")?;
         let [start, end] = self.clock_span_ns;
@@ -315,16 +325,28 @@ impl Row {
             self.subnormal_output == (self.activity == "subnormal-banks"),
             "timed subnormal coverage",
         )?;
-        if self.block >= 16 {
-            ensure((s.p999_ns as f64) < 0.5 * s.deadline_ns, "p99.9 deadline")?;
+        let mut record_failure = |reason: &str| -> Result<()> {
+            if !current {
+                return ensure(false, reason);
+            }
+            failures.push(format!(
+                "{}/{}/{} {reason}",
+                self.rate, self.block, self.activity
+            ));
+            Ok(())
+        };
+        if self.block >= 16 && s.p999_ns as f64 >= 0.5 * s.deadline_ns {
+            record_failure("p99.9 deadline")?;
         }
-        if self.block == 64 && [48000, 192000].contains(&self.rate) {
-            ensure(
-                s.mean_cpu_fraction < if self.rate == 48000 { 0.1 } else { 0.2 },
-                "mean stereo CPU",
-            )?;
+        if self.block == 64
+            && [48000, 192000].contains(&self.rate)
+            && s.mean_cpu_fraction >= if self.rate == 48000 { 0.1 } else { 0.2 }
+        {
+            record_failure("mean stereo CPU")?;
         }
-        ensure(!unresolved, "unattributed callback deadline misses")?;
+        if unresolved && (!current || self.block >= 16) {
+            record_failure("unattributed callback deadline misses")?;
+        }
         Ok(raw)
     }
 }

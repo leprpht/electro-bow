@@ -108,3 +108,19 @@ pub(super) fn observed(t: u64, s: &Stereo) -> Result<Option<&'static str>> {
     ensure(actual, "actual collision coverage")?;
     Ok(Some(name))
 }
+
+// The reset schedule repeats every two physical generations. Verify both
+// parities against real transactions before using the schedule outside the timer.
+pub(super) fn calendar() -> Result<Vec<Option<&'static str>>> {
+    let mut stream = Stereo::prepare(192000.).unwrap();
+    let mut events = vec![None; (2 * PERIOD) as usize];
+    for t in 0..3 * PERIOD {
+        stream
+            .tick(&host(t))
+            .map_err(|site| format!("collision replay {t} site {site}"))?;
+        if t >= PERIOD {
+            events[(t % (2 * PERIOD)) as usize] = observed(t, &stream)?;
+        }
+    }
+    Ok(events)
+}

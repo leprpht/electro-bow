@@ -11,6 +11,8 @@ fn example(rate: u32, b: usize, a: &str, calls: u64, elapsed: u64, first: u64) -
         rate,
         block: b,
         activity: a.into(),
+        scope: None,
+        collision_samples: Vec::new(),
         collision_histograms: if a == "collision" {
             super::collisions::NAMES
                 .into_iter()
@@ -206,6 +208,82 @@ pub(in crate::identity) fn run() -> Result<Value> {
         reject(inspect(dir, "i1-production-stress", &stress), label)?;
         receipts.push(label);
     }
+    // Apply the approved policy to the same complete mixed-block witness.
+    let env_path = dir.join("timing-environment.json");
+    let mut env = evidence::strict(&std::fs::read(&env_path)?)?;
+    env["policy"] = json!(super::matrix::POLICY);
+    evidence::atomic(&env_path, &env)?;
+    for (row, block) in stress["rows"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .zip(STRESS)
+    {
+        row["scope"] = json!(super::matrix::scope(block));
+    }
+    record[0]["thread_end_ns"] = json!(27000);
+    record[0]["disposition"] = json!("unresolved");
+    evidence::atomic(&path, &record)?;
+    inspect(dir, "i1-production-stress", &stress)?;
+    // A high wall duration with an inconclusive CPU bracket in the mandatory
+    // B=17 slot must fail even alongside a correctly reported diagnostic miss.
+    let mut mandatory: Miss = serde_json::from_value(record[0].clone())?;
+    mandatory.tick = 191;
+    mandatory.block = 17;
+    mandatory.wall_ns = 400_000;
+    mandatory.thread_end_ns = None;
+    let bins = Histogram::from([(100, cycles - 1), (mandatory.wall_ns, 1)]);
+    let summary = summarize(&bins, 17, 48000)?;
+    mandatory.deadline_ns = summary.deadline_ns;
+    super::matrix::contexts(
+        48000,
+        "stress",
+        std::iter::once(&mut mandatory),
+        super::matrix::ContextUse::Record,
+    )?;
+    let mut mixed = stress.clone();
+    mixed["rows"][2]["histogram"] = json!(bins);
+    mixed["rows"][2]["summary"] = json!(summary);
+    mixed["rows"][2]["outside_ns"] = json!(rows[2].elapsed_ns - summary.wall_ns);
+    let mandatory_path = dir.join(rows[2].filename());
+    evidence::atomic(&mandatory_path, &json!([mandatory]))?;
+    reject(
+        inspect(dir, "i1-production-stress", &mixed),
+        "mandatory timing failure: 48000/17/stress unattributed callback deadline misses",
+    )?;
+    evidence::atomic(&mandatory_path, &json!([]))?;
+    let mut wrong = stress.clone();
+    wrong["rows"][0]["scope"] = json!("diagnostic");
+    reject(
+        inspect(dir, "i1-production-stress", &wrong),
+        "actual callback timing scope",
+    )?;
+    wrong = stress.clone();
+    wrong["rows"][0]["block"] = json!(1);
+    reject(
+        inspect(dir, "i1-production-stress", &wrong),
+        "rate/block/activity timing inventory",
+    )?;
+    evidence::atomic(&path, &json!([]))?;
+    reject(
+        inspect(dir, "i1-production-stress", &stress),
+        "deadline records versus histogram",
+    )?;
+    let mut ontime = record.clone();
+    ontime[0]["disposition"] = json!("on-time");
+    evidence::atomic(&path, &ontime)?;
+    reject(
+        inspect(dir, "i1-production-stress", &stress),
+        "unsupported deadline attribution",
+    )?;
+    env["policy"] = json!("other");
+    evidence::atomic(&env_path, &env)?;
+    reject(
+        inspect(dir, "i1-production-stress", &stress),
+        "timing policy identity",
+    )?;
+    env["policy"] = json!(super::matrix::POLICY);
+    evidence::atomic(&env_path, &env)?;
     record[0]["tick"] = json!(209);
     evidence::atomic(&path, &record)?;
     reject(

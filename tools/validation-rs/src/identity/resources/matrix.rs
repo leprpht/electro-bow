@@ -85,6 +85,20 @@ pub(super) const PROBE: [(u32, usize, &str); 6] = [
 ];
 pub(super) const STRESS: [usize; 5] = [64, 127, 17, 1, 8193];
 
+pub(super) const POLICY: &str = "I1-09.3-actual-host-B16";
+pub(super) fn scope(block: usize) -> &'static str {
+    if block >= 16 {
+        "mandatory"
+    } else {
+        "diagnostic"
+    }
+}
+fn probe_inventory() -> Vec<(u32, usize, &'static str)> {
+    PROBE
+        .into_iter()
+        .chain((2..=16).map(|b| (192000, b, "collision")))
+        .collect()
+}
 fn environment(dir: &Path) -> Result<()> {
     #[cfg(target_os = "macos")]
     // SAFETY: Darwin applies QoS to the calling worker.
@@ -127,7 +141,7 @@ fn environment(dir: &Path) -> Result<()> {
     load.truncate(5);
     evidence::atomic(
         &dir.join("timing-environment.json"),
-        &json!({"workers":1,"qos":if cfg!(target_os="macos"){"user-interactive"}else{"host default"},
+        &json!({"policy": POLICY,"workers":1,"qos":if cfg!(target_os="macos"){"user-interactive"}else{"host default"},
         "os":command("uname",&["-a"]),"top_processes_by_cpu":load,"hardware":command("sysctl",&["-n","machdep.cpu.brand_string"]),"load":command("uptime",&[]),
         "rustc":env!("VALIDATION_RUSTC"),"profile":env!("VALIDATION_PROFILE"),"fpcr":fpcr,"wall_clock":if cfg!(target_os="macos"){"CLOCK_UPTIME_RAW ns"}else{"std::time::Instant"},"cpu_resolution_ns":cpu_resolution(),"cpu_clock":"CLOCK_THREAD_CPUTIME_ID"}),
     )
@@ -160,6 +174,8 @@ impl Batch {
                 rate,
                 block,
                 activity: a.into(),
+                scope: Some(scope(block).into()),
+                collision_samples: Vec::new(),
                 first_tick,
                 histogram: Histogram::new(),
                 collision_histograms: BTreeMap::new(),
@@ -258,12 +274,12 @@ fn passive(s: &mut Stereo, t: u64, subnormal: bool) -> Result<bool> {
 // Reconstruct actual per-sample lane observations for missed callbacks on a
 // fresh stream, after measurement. The timed production callback has no logger.
 #[derive(Clone, Copy)]
-enum ContextUse {
+pub(super) enum ContextUse {
     Record,
     Verify,
 }
 
-fn contexts(
+pub(super) fn contexts(
     rate: u32,
     a: &str,
     misses: impl Iterator<Item = impl std::borrow::BorrowMut<Miss>>,
@@ -382,6 +398,11 @@ fn cell(dir: &Path, rate: u32, b: usize, a: &str, seconds: u64) -> Result<Row> {
     let mut tick = s.clock.tick;
     let mut batch = Batch::new(rate, b, a, tick);
     let mut subnormal = false;
+    let calendar = if a == "collision" {
+        collisions::calendar()?
+    } else {
+        Vec::new()
+    };
     let start = wall_ns();
     while wall_ns() - start < seconds * 1_000_000_000 {
         if !banks {
@@ -401,16 +422,19 @@ fn cell(dir: &Path, rate: u32, b: usize, a: &str, seconds: u64) -> Result<Row> {
             }
             Ok(())
         })?;
-        if a == "collision"
-            && let Some(event) = collisions::observed(tick, &s)?
-        {
-            *batch
-                .row
-                .collision_histograms
-                .entry(event.to_owned())
-                .or_default()
-                .entry(wall)
-                .or_default() += 1;
+        if !calendar.is_empty() {
+            for t in tick..tick + b as u64 {
+                if let Some(event) = calendar[(t % calendar.len() as u64) as usize] {
+                    batch.row.collision_samples.push((t, wall));
+                    *batch
+                        .row
+                        .collision_histograms
+                        .entry(event.to_owned())
+                        .or_default()
+                        .entry(wall)
+                        .or_default() += 1;
+                }
+            }
         }
         tick += b as u64;
     }
@@ -426,7 +450,7 @@ fn cell(dir: &Path, rate: u32, b: usize, a: &str, seconds: u64) -> Result<Row> {
 
 pub fn probe(dir: &Path) -> Result<Value> {
     environment(dir)?;
-    let rows = PROBE
+    let rows = probe_inventory()
         .into_iter()
         .map(|(r, b, a)| cell(dir, r, b, a, 3))
         .collect::<Result<Vec<_>>>()?;
@@ -444,6 +468,7 @@ pub(super) fn run(dir: &Path) -> Result<Value> {
             }
         }
     }
+    rows.push(cell(dir, 192000, 16, "collision", 60)?);
     let v = json!(rows);
     evidence::atomic(&dir.join("timing.json"), &v)?;
     Ok(v)
@@ -585,12 +610,20 @@ pub(in crate::identity) fn validate(suite: &str, v: &Value, dir: &Path) -> Resul
                 .all(|&k| environment[k].as_str().is_some_and(|s| !s.is_empty())),
         "timing environment inventory",
     )?;
+    let current = environment.get("policy").is_some();
+    if current {
+        ensure(environment["policy"] == POLICY, "timing policy identity")?;
+    }
     let rows: Vec<Row> =
         serde_json::from_value(if stress { v["rows"].clone() } else { v.clone() })?;
     let inventory: Vec<_> = if stress {
         STRESS.map(|b| (48000, b, "stress")).to_vec()
     } else if probe {
-        PROBE.to_vec()
+        if current {
+            probe_inventory()
+        } else {
+            PROBE.to_vec()
+        }
     } else {
         RATES
             .into_iter()
@@ -599,6 +632,7 @@ pub(in crate::identity) fn validate(suite: &str, v: &Value, dir: &Path) -> Resul
                     .into_iter()
                     .flat_map(move |b| ACTIVITIES.map(|a| (r, b, a)))
             })
+            .chain(current.then_some((192000, 16, "collision")))
             .collect()
     };
     ensure(
@@ -658,8 +692,47 @@ pub(in crate::identity) fn validate(suite: &str, v: &Value, dir: &Path) -> Resul
         }
     }
     let mut stress_misses = Vec::new();
+    let mut failures = Vec::new();
     for row in &rows {
-        let mut misses = row.grade(dir)?;
+        ensure(
+            row.scope.as_deref() == current.then(|| scope(row.block)),
+            "actual callback timing scope",
+        )?;
+        let mut misses = row.grade(dir, current, &mut failures)?;
+        if current && row.activity == "collision" {
+            let calendar = collisions::calendar()?;
+            let mut samples = row.collision_samples.iter();
+            let mut hist = BTreeMap::<String, Histogram>::new();
+            for tick in row.first_tick..row.end_tick {
+                if let Some(name) = calendar[(tick % calendar.len() as u64) as usize] {
+                    let &(observed, wall) = samples.next().ok_or("missing collision position")?;
+                    ensure(observed == tick, "collision event position")?;
+                    let start = tick - (tick - row.first_tick) % row.block as u64;
+                    let missed = misses
+                        .binary_search_by_key(&start, |m| m.tick)
+                        .ok()
+                        .map(|i| misses[i].wall_ns);
+                    ensure(
+                        missed == (wall as f64 >= row.summary.deadline_ns).then_some(wall),
+                        "collision miss position",
+                    )?;
+                    *hist
+                        .entry(name.into())
+                        .or_default()
+                        .entry(wall)
+                        .or_default() += 1;
+                }
+            }
+            ensure(
+                samples.next().is_none() && hist == row.collision_histograms,
+                "collision duration inventory",
+            )?;
+        } else {
+            ensure(
+                row.collision_samples.is_empty(),
+                "unexpected collision positions",
+            )?;
+        }
         if stress {
             stress_misses.append(&mut misses);
         } else {
@@ -688,7 +761,10 @@ pub(in crate::identity) fn validate(suite: &str, v: &Value, dir: &Path) -> Resul
             )?;
         }
     }
-    Ok(())
+    ensure(
+        failures.is_empty(),
+        &format!("mandatory timing failure: {}", failures.join(", ")),
+    )
 }
 
 #[cfg(test)]

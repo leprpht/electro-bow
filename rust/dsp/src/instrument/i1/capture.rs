@@ -109,8 +109,6 @@ impl Analysis {
 pub struct Capture {
     pub levels: super::levels::Levels,
     hp: History,
-    a1_stage: FirStage,
-    i1_stage: FirStage,
     source: History,
     analysis: Analysis,
     prev: f64,
@@ -136,8 +134,6 @@ impl Capture {
     pub fn new(p: &Prepared) -> Self {
         Self {
             levels: Default::default(),
-            a1_stage: FirStage::default(),
-            i1_stage: FirStage::default(),
             hp: History::new(32 * p.a1.decimation + 1),
             source: History::new(p.window_max + p.hop / p.i1.decimation + 2),
             analysis: Analysis::new(p),
@@ -170,8 +166,6 @@ impl Capture {
     pub fn reset(&mut self) {
         self.retire();
         self.hp.reset();
-        self.a1_stage.target = 0;
-        self.i1_stage.target = 0;
         self.source.reset();
         self.analysis.reset();
         self.levels = Default::default();
@@ -207,11 +201,12 @@ impl Capture {
         self.levels.push(p, age, x, self.blocked, bands);
         self.prev = x;
         self.hp.push(self.blocked);
-        if let Some(x) = p.a1.tick(&self.hp, age, &mut self.a1_stage) {
-            self.analysis.push(x, next.is_multiple_of(p.a2_hop as u64));
+        if next.is_multiple_of(p.a1.decimation as u64) {
+            self.analysis
+                .push(p.a1.apply(&self.hp), next.is_multiple_of(p.a2_hop as u64));
         }
-        if let Some(x) = p.i1.tick(&self.hp, age, &mut self.i1_stage) {
-            self.source.push(x);
+        if next.is_multiple_of(p.i1.decimation as u64) {
+            self.source.push(p.i1.apply(&self.hp));
         }
     }
     pub fn update(&mut self, p: &Prepared, clock: super::Clock, frame: &super::Controller) {
@@ -379,28 +374,6 @@ impl Capture {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn reset_invalidates_only_owned_stages() {
-        let p = Prepared::new(192000.).unwrap();
-        let mut lanes = [Capture::new(&p), Capture::new(&p)];
-        for age in 0..23 {
-            for (j, lane) in lanes.iter_mut().enumerate() {
-                lane.condition(&p, age, (age + j as u64) as f64, [0.; 2]);
-            }
-        }
-        lanes[0].reset();
-        assert_eq!([lanes[0].a1_stage.target, lanes[0].i1_stage.target], [0; 2]);
-        assert_eq!(
-            [lanes[1].a1_stage.target, lanes[1].i1_stage.target],
-            [23; 2]
-        );
-        lanes[1].retire();
-        assert_eq!(
-            [lanes[1].a1_stage.target, lanes[1].i1_stage.target],
-            [23; 2]
-        );
-    }
 
     #[test]
     fn lag_words_match_chronological_zero_fill() {
