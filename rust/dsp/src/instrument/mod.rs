@@ -275,6 +275,9 @@ pub mod integrated_replay {
                 generation: stereo.clock.generation,
             }
         }
+        pub fn protection(&self) -> (f64, f64) {
+            (self.0.output.peak, self.0.output.gain)
+        }
         pub fn inject_fault(&mut self) {
             if let Engine::Physical(p) = &mut self.0.engine {
                 p.stereo.lanes[0].monitor.phase = f64::INFINITY;

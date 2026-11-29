@@ -84,7 +84,59 @@ fn fundamental(x: &[f64]) -> f64 {
     let k = (1..=signal.len() / 2)
         .max_by(|&a, &b| spec[a].norm_sqr().total_cmp(&spec[b].norm_sqr()))
         .unwrap();
-    k as f64 * 48000. / signal.len() as f64
+    let offset = if k + 1 < spec.len() {
+        let [a, b, c] = [k - 1, k, k + 1].map(|j| spec[j].norm().max(1e-100).ln());
+        if (a - 2. * b + c).abs() > 1e-12 {
+            ((a - c) / (2. * (a - 2. * b + c))).clamp(-0.5, 0.5)
+        } else {
+            0.
+        }
+    } else {
+        0.
+    };
+    (k as f64 + offset) * 48000. / signal.len() as f64
+}
+// Estimate delivered pitch independently of the production period selector.
+// The Hann window is centered at each reported sample; lag is scored separately.
+fn trajectory(samples: &[f64], truth: &[f64]) -> Value {
+    let points: Vec<_> = (9600..48000)
+        .step_by(480)
+        .map(|i| (i, fundamental(&samples[i - 1024..i + 1024])))
+        .collect();
+    let score = |lag: usize| {
+        (points
+            .iter()
+            .map(|&(i, f)| (1200. * (f / truth[i - lag * 48]).log2()).powi(2))
+            .sum::<f64>()
+            / points.len() as f64)
+            .sqrt()
+    };
+    let best = (0..=45)
+        .min_by(|&a, &b| score(a).total_cmp(&score(b)))
+        .unwrap();
+    let gross = points
+        .iter()
+        .filter(|&&(i, f)| (1200. * (f / truth[i]).log2()).abs() >= 600.)
+        .count();
+    json!({"hops":points.len(),"rms_cents":score(0),"lag_ms":best,"aligned_rms_cents":score(best),"gross":gross})
+}
+fn recorded_low_e() -> Result<Value> {
+    let path = Path::new("ThirdParty/q/test/audio_files/1a-Low-E.wav");
+    let (fs, data) = crate::recordings::read(path)?;
+    let mut stream = Stream::new(f64::from(fs), 1).unwrap();
+    let mut launches = Vec::new();
+    let mut last = None;
+    for (i, &x) in data.iter().take(2 * fs as usize).enumerate() {
+        stream.process(&mut [x as f32], &mut [0.], SETTINGS);
+        let owner = stream.observe(0).owner;
+        if owner != last && owner.is_some() {
+            launches.push(i);
+        }
+        last = owner;
+    }
+    Ok(
+        json!({"source":path,"source_hash":crate::evidence::digest(path)?,"rate":fs,"first_two_seconds_launches":launches}),
+    )
 }
 fn musical(dir: &Path) -> Result<Value> {
     let mut rows = Vec::new();
@@ -92,6 +144,9 @@ fn musical(dir: &Path) -> Result<Value> {
         let mut stream = Stream::new(48000., 1).unwrap();
         let (mut phase, mut rng) = (0., 739);
         let mut samples = Vec::new();
+        let mut truth = Vec::new();
+        let mut mix_peak = 0.0_f64;
+        let mut limiter = 0;
         let mut launches = Vec::new();
         let mut disposals = Vec::new();
         let mut attack = vec![None; 3];
@@ -106,7 +161,8 @@ fn musical(dir: &Path) -> Result<Value> {
         let mut previous = 0.;
         let mut orbit = Vec::new();
         for i in 0..120000 {
-            let (x, _) = stimulus(name, hz, amp, i, &mut phase, &mut rng);
+            let (x, target) = stimulus(name, hz, amp, i, &mut phase, &mut rng);
+            truth.push(target);
             let (mut l, mut r) = ([x], [-x]);
             stream.process(&mut l, &mut r, SETTINGS);
             let v = f64::from(l[0]);
@@ -115,6 +171,9 @@ fn musical(dir: &Path) -> Result<Value> {
                 "finite protected pair",
             )?;
             let o = stream.observe(0);
+            let (mix, linked_gain) = stream.protection();
+            mix_peak = mix_peak.max(mix);
+            limiter += usize::from(linked_gain < 1. - 1e-8);
             if o.owner != last {
                 if o.owner.is_some() {
                     launches.push(i);
@@ -155,7 +214,9 @@ fn musical(dir: &Path) -> Result<Value> {
             None
         };
         let o = stream.observe(0);
-        rows.push(json!({"case":name,"launch_ticks":launches,"dispose_ticks":disposals,"wet_onset_10_90_ticks":attack,"peak":peak,"max_sample_step":delta,
+        let motion =
+            matches!(name, "bend" | "slide" | "vibrato").then(|| trajectory(&samples, &truth));
+        rows.push(json!({"pre_protection_peak":mix_peak,"limiter_samples":limiter,"trajectory":motion,"case":name,"launch_ticks":launches,"dispose_ticks":disposals,"wet_onset_10_90_ticks":attack,"peak":peak,"max_sample_step":delta,
             "sustain_rms":rms(&samples[33600..52800]),"m5_rms":rms(&orbit),"strongest_hz":measured,"stationary_offset_cents":cents,
             "max_wet_envelope":gain,"wet_product_peak":pre_peak,"ceiling_samples":protected,"feature_samples":feature,"colored_samples":color,
             "faults":o.faults,"terminal_idle":o.owner.is_none(),"tail_peak":samples[110400..].iter().map(|x|x.abs()).fold(0.,f64::max)}));
@@ -234,7 +295,7 @@ fn memory(dir: &Path) -> Result<Value> {
 pub fn run(dir: &Path) -> Result<Value> {
     let memory = memory(dir)?;
     let musical = musical(dir)?;
-    Ok(json!({"memory":memory,"musical":musical}))
+    Ok(json!({"memory":memory,"musical":musical,"recorded_low_e":recorded_low_e()?}))
 }
 pub fn grade(v: &Value) -> Result<()> {
     let m = &v["memory"];
@@ -259,6 +320,16 @@ pub fn grade(v: &Value) -> Result<()> {
                 && r["tail_peak"] == 0.,
             "finite retirement",
         )?;
+        if matches!(name, "bend" | "slide" | "vibrato") {
+            ensure(
+                r["trajectory"]["hops"] == 80
+                    && r["trajectory"]["gross"] == 0
+                    && r["trajectory"]["aligned_rms_cents"]
+                        .as_f64()
+                        .is_some_and(|v| v < 25.),
+                "delivered expressive pitch",
+            )?;
+        }
         let launches = r["launch_ticks"].as_array().ok_or("real launches")?.len();
         match name {
             "hum" | "noise" | "click" | "stop-band" | "chord" => {

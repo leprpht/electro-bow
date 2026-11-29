@@ -7,7 +7,7 @@ use std::{
     io::{BufReader, Read, Seek, Write},
     process::{Command, Stdio},
 };
-pub(super) const HOST: &str =
+pub(crate) const HOST: &str =
     "build/validation-migration/native-host/validation-host_artefacts/Release/validation-host";
 pub(super) const BUNDLE: &str = "build/universal/ElectroBow_artefacts/Release/VST3/ElectroBow.vst3";
 const CELLS: &[(u32, usize, u64)] = &[

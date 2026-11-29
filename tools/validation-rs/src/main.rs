@@ -42,6 +42,7 @@ const SUITES: &[&str] = &[
     "pitch",
     "pitch-final",
     "integrated-engine",
+    "integrated-audition",
     "integrated-performance",
     "integrated-stress",
     "pitch-compare",
@@ -223,6 +224,7 @@ fn execute(suite: &str, dir: &Path, reference: &Path) -> Result<Value> {
         "integrated-performance" | "integrated-stress" => {
             integrated::timing::run(dir, suite == "integrated-stress")
         }
+        "integrated-audition" => package::audition::run(dir),
         "integrated-engine" => integrated::run(dir),
         "pitch-final" => pitch::final_a2::run(dir),
         "pitch" => pitch::run(dir),
