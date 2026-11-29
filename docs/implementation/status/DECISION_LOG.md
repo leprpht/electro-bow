@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-11-29 · Owner authorizes independent final A2 and an accelerated playable preview path
+
+Proceed with one private Rust selector and independent Review 10 while isolated I1 timing remains open. The next intended engineering milestone is playable voice control and basic articulation. Experimental integration and the ElectroBow 1.7.0 preview each require separate approval and a preview acceptance contract. Stable 1.7.0 retains formal qualification. [Stage 10](STAGE_10_FINAL_A2_IMPLEMENTATION.md)
+
 ## 2026-11-29 · Accept the stress interval correction and withhold isolated production I1 qualification
 
 Require exact equality of the five absolute stress clock pairs at public inspection. Retain both failed mandatory probes and the separate limits of the scheduler evidence. Keep the approved actual B≥16 timing envelope, full functional support at 32–192 kHz including B=1…15, and the original historical B=1 dispositions. Qualification still requires a passing short gate, the 421 sustained cells, continuous 600-second mixed stress and a passing production parent. R9-1, R9-3 and miss-event grading stay closed. Baseline injected S4a keeps its authorization. Downstream integration and release gates retain their scope. This decision authorizes no unrestricted optimization cycle. [Review 9.4 decision](REVIEW_09_4_I1_CONTROLLED_QUALIFICATION.md)

@@ -173,3 +173,15 @@ The shared timing reader checks the lane-mask domain and replays each admissible
 ## Stage 09.3 production qualification
 
 Use the selected Release runner under the Python-denying profile and a fresh output root for the production parent. Run the frozen child once. Inspect children via the parent’s run-local children directory. The policy identifier I1-09.3-actual-host-B16 in timing-environment.json and each row’s validated scope distinguish the new inventory. A measured mandatory failure retains failed status and a digest inventory. Reinspection reconstructs distributions, context, collision absolute ticks and the terminal reason. Historical receipts use their original timing scope. Stress rotates 64/127/17/1/8193 for ten minutes. Apply timing scope to each callback in that common sample history. [Owner decision](status/DECISION_LOG.md) · [Stage 09.3](status/STAGE_09_3_I1_FINAL_QUALIFICATION.md)
+
+## Stage 10 isolated pitch replay
+
+Run the release executable from the repository root. The historical command compares each field to the frozen CSV. The separate final command compiles the private production source into the validator, grades each acquisition and follow row, runs the licensed and synthetic diagnostics and publishes schema 3 artifacts. Public inspection reopens the row inventory and checks the frozen eligibility fingerprint. [Pitch specification](../architecture/ELECTROBOW_A2_FINAL_PITCH_SPECIFICATION.md)
+
+```sh
+"$v" pitch-compare build/validation-migration/reference
+"$v" pitch-final
+"$v" inspect pitch-final
+```
+
+Open the published run directory for rows.jsonl, oracle.json, timings.json, probes.json, lifecycle.json, licensed.json, tab-separated pitch tracks and two isolated O2 WAVs. Each track uses inclusive host-sample timestamps. A blank Hz field records withheld evidence. The Q WAVs are read in place from ThirdParty/q/test/audio_files. The licensed audition sources and their credits travel together. The independent historical and final producers own separate receipts.

@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-29 · Stage 10 private A2 submitted for independent review
+
+The new Rust selector uses fractional period residuals and a windowed fundamental projection. The frozen comparison retains 40,350 historical rows. The separate replay grades 13,450 acquisition/follow results and includes direct-oracle, expressive, DI, allocation, timing and lifecycle evidence. Review owns the close-unison limitation and Stage 11 disposition. [Stage 10 handoff](STAGE_10_FINAL_A2_IMPLEMENTATION.md)
+
 ## 2026-11-29 · Review 9.4 closes the shared interval finding and retains the I1 hold
 
 Independent public inspection reproduced the old disjoint-span acceptance, rejected the same rehashed receipt with the corrected runner and accepted the unchanged mixed control. Both 21-row probes failed mandatory timing. The baseline exceeded the 192 kHz/B=17 percentile and retained three unresolved misses. Same-session trace reconstruction established four running-time overruns under the recorded conditions and left two traced misses unresolved. The production parent remains failed, with 0 of 421 matching sustained cells and 0 of 600 mixed stress seconds. R9-2 remains open. [Independent Review 9.4](REVIEW_09_4_I1_CONTROLLED_QUALIFICATION.md)

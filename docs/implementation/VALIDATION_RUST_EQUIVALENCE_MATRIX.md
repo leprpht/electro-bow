@@ -90,3 +90,13 @@ Use the per-file inventory to identify retained owners, old commands and disposi
 | i1-evidence, o2-qualification | Preserve the Review V1.1 strict JSON and schema 3 reader. | Inspect producer identity, regrade the typed layout and reject the historical nonfinite extension at the active electrical and I1 readers. |
 
 Review V1.1's canonical archive disposition applies only to the original two named ZIP identities. The Stage 08.3 traces have separate producer receipts. An unexpected bank, phase, closure, trial, target, output or cache divergence fails its corresponding predicate. [Implementation and review evidence](status/STAGE_08_3_I1_CONTRACT_CLOSURE.md)
+
+## Stage 10 pitch acceptance
+
+| Boundary | Evidence | Review ownership |
+|---|---|---|
+| Historical A2 | pitch-compare, all 40,350 original rows | Preserve the frozen success and failure dispositions |
+| Private A2 frequency and evidence | pitch-final, both modes across 6,725 original fixtures, chronological oracle, registered V10–V13 metrics | Independent Review 10 |
+| Monophonic ambiguity, onset and return | Double stops, close unison, slides, reset and independent lanes, licensed DI decisions | Review 10 evaluates the documented limits |
+| Real-time resources | Prepared lane bytes, stack watermark, heap activity and representative release timings | Isolated workload only |
+| Live authorization and audio output | A3 confirmation, serial ownership, wet onset, integrated memory and V21 | Stage 11 and separately approved integration |
