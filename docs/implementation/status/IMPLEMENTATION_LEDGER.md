@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-29 · Stage 09.3 submits the selected I1 under the approved envelope
+
+At executable revision `8c9e34c`, direct FIR and localized lag maintenance passed exact chronological delivery, independent references, lifecycle, partition, resource, compiled defect and frozen qualification checks. The stream recovered 1,056 inline bytes, with 61,024 bytes analysis/control, 679,968 bytes total and 0/0/0 live heap operations. All 21 short timing rows completed. The mandatory 192 kHz/B=17 moving p99.9 was 46.791 µs against a strict 44.271 µs limit. Two B=17 moving misses and one B=16 collision miss remain unresolved. The failed probe retains 25 digest-bound artifacts. The parent deferred 421 sustained cells and ten-minute stress. Private production I1 remains unqualified pending independent Review 9.3. [Submission](STAGE_09_3_I1_FINAL_QUALIFICATION.md)
+
 ## 2026-11-29 · Review 9.2 closes timing-context inspection and retains the performance hold
 
 Reviewed entry `97d2146`, executable `237b14a` and handoff `4a77142`. Reproduced 116,212 identical FIR words at 65 rates, the exact 185,000-sample joined replay and the rehashed public stress controls. R9-1 and R9-3 stay closed. R9-2 timing-context inspection closes. At 192 kHz/B=1, tick 20561 ran for 7.167 µs on a performance core with a 6.650 µs conservative lower bound against 5.208333 µs. The short probe failed with 4,786 unresolved misses and both sustained children remain deferred. Recommend retaining the localized lag change and direct FIR. The B≥16 timing envelope requires explicit owner approval. Private I1 remains unqualified and shipping integration remains gated. Baseline injected S4a and the independent final-A2 blocker retain their dispositions. [Independent review](REVIEW_09_2_I1_REALTIME_CLOSURE.md)

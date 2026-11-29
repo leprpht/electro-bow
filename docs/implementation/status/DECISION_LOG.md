@@ -1,5 +1,11 @@
 # Decision log
 
+## 2026-11-29 · Owner approves the actual-callback timing envelope
+
+> I approve the B≥16 real-time qualification policy, retaining full functional support for smaller blocks and the existing sample-rate range.
+
+This decision supersedes only the timing qualification scope of Reviews 8.4, 9, 9.1 and 9.2. Registered callbacks of 16 or more actual host frames must satisfy the existing deadline, percentile, mean and conservative attribution rules on the documented reference platform. B=1…15 have diagnostic timing and full functional, numerical, memory, denormal, lifecycle and evidence requirements. The historical B=1 failures keep their measured dispositions. Select the direct FIR and localized A2 lag implementation for private qualification. The selected executable failed the mandatory 192 kHz/B=17 moving and B=16 collision short gate. The parent deferred sustained timing and stress under the approved policy. Independent Review 9.3 owns acceptance. [Qualification record](STAGE_09_3_I1_FINAL_QUALIFICATION.md)
+
 ## 2026-11-29 · Close event-context inspection and refer the timing envelope to the owner
 
 Accept deterministic producer and inspector context grading. Preserve the existing failed timing disposition and the independent R9-1 and R9-3 closures. Recommend the localized A2 lag change with the entry direct FIR based on the matched collision workloads and 1,056-byte staging cost. Seek an explicit owner decision on mandatory timing at actual B≥16 on documented reference hardware, with B=1…15 measured diagnostically and the full functional contract in force. Until approval, the existing one-sample performance gate governs. No sustained exit, shipping integration or final A2 selection is authorized by this review. Baseline injected S4a keeps its existing authorization. [Review 9.2 decision](REVIEW_09_2_I1_REALTIME_CLOSURE.md#owner-decision)

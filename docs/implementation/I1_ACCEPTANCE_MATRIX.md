@@ -118,3 +118,7 @@ The isolated Rust replay compares the actual guide commit, O2 returns, bank, pac
 | Worst one-sample callback | Retain 5.208333 µs at 192 kHz, T−1 costs, raw misses and conservative scheduler correlation. Run the 420 sustained cells and ten-minute stress only after the short gate passes. |
 
 R9-2 remains open for independent review. [Stage 09.2 measurements and receipt inventory](status/STAGE_09_2_I1_REALTIME_CLOSURE.md)
+
+## Stage 09.3 approved production exit
+
+The owner-approved timing scope supersedes the historical timing rows above. The 21 three-second probes cover moving 176.4/192 kHz at 17 frames, moving 192 kHz at 64, 192 kHz active/replacement at one frame and 192 kHz collision at every size 1…16. Require all four mandatory probes to pass and all diagnostic rows to pass evidence and functional checks. The sustained exit includes 378 mandatory regular cells, 42 diagnostic B=1 cells and one mandatory 192 kHz/B=16 collision cell, each ≥60 s. The separate 48 kHz mixed stress exit runs ≥600 s. Require zero unresolved mandatory misses, strict existing percentile/mean limits and subnormal/silence median ≤2 including B=1. Verify direct FIR words, chronological delivery, lag state, memory, lifecycle and faults at all partitions. [Owner decision](status/DECISION_LOG.md) · [Stage 09.3](status/STAGE_09_3_I1_FINAL_QUALIFICATION.md)
