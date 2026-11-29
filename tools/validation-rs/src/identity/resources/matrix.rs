@@ -257,10 +257,17 @@ fn passive(s: &mut Stereo, t: u64, subnormal: bool) -> Result<bool> {
 
 // Reconstruct actual per-sample lane observations for missed callbacks on a
 // fresh stream, after measurement. The timed production callback has no logger.
+#[derive(Clone, Copy)]
+enum ContextUse {
+    Record,
+    Verify,
+}
+
 fn contexts(
     rate: u32,
     a: &str,
     misses: impl Iterator<Item = impl std::borrow::BorrowMut<Miss>>,
+    usage: ContextUse,
 ) -> Result<()> {
     let mut stream = Stereo::prepare(f64::from(rate)).unwrap();
     let hop = stream.prepared.a2_hop as u64;
@@ -268,23 +275,28 @@ fn contexts(
     let banks = a.ends_with("-banks");
     for mut record in misses {
         let m = record.borrow_mut();
-        while t < m.tick + m.block as u64 {
+        let end = m.tick.checked_add(m.block as u64).ok_or("miss end tick")?;
+        ensure(t <= m.tick, "overlapping deadline records")?;
+        let mut expected = Context::default();
+        while t < end {
             let observed = t >= m.tick;
             let mut closed = 0;
             let mut trial = 0;
             if banks {
+                if observed {
+                    for (lane, state) in stream.lanes.iter().enumerate() {
+                        if state.monitor.timing_position().1 >= 0 {
+                            trial |= 1 << lane;
+                        }
+                    }
+                }
                 passive(&mut stream, t, a == "subnormal-banks")?;
                 if observed {
-                    m.context.active = 3;
-                    let (count, next_trial) = stream.lanes[0].monitor.timing_position();
-                    if count == 0 {
-                        closed = 3;
-                    }
-                    if (1..=17).contains(&count)
-                        && (next_trial > 0 || count == 17)
-                        && t >= 2 * (4. * f64::from(rate) / 196. + 0.5).floor() as u64
-                    {
-                        trial = 3;
+                    expected.active = 3;
+                    for (lane, state) in stream.lanes.iter().enumerate() {
+                        if state.monitor.timing_position().0 == 0 {
+                            closed |= 1 << lane;
+                        }
                     }
                 }
             } else {
@@ -293,7 +305,7 @@ fn contexts(
                     .tick(&h)
                     .map_err(|s| format!("miss context tick {t} site {s}"))?;
                 if observed {
-                    let c = &mut m.context;
+                    let c = &mut expected;
                     let age = t - stream.clock.origin + 1;
                     let hop_due = age.is_multiple_of(hop);
                     c.reset |= h.reset;
@@ -329,7 +341,7 @@ fn contexts(
                 }
             }
             if observed {
-                let c = &mut m.context;
+                let c = &mut expected;
                 c.closed |= closed;
                 c.trial |= trial;
                 c.dual_close |= closed == 3;
@@ -337,6 +349,10 @@ fn contexts(
                     (closed == 1 && trial == 2) || (closed == 2 && trial == 1);
             }
             t += 1;
+        }
+        match usage {
+            ContextUse::Record => m.context = expected,
+            ContextUse::Verify => ensure(m.context == expected, "replayed callback event context")?,
         }
     }
     Ok(())
@@ -403,7 +419,7 @@ fn cell(dir: &Path, rate: u32, b: usize, a: &str, seconds: u64) -> Result<Row> {
     batch.row.elapsed_ns = end - start;
     batch.row.end_tick = if banks { tick } else { s.clock.tick };
     batch.row.subnormal_output = subnormal;
-    contexts(rate, a, batch.misses.iter_mut())?;
+    contexts(rate, a, batch.misses.iter_mut(), ContextUse::Record)?;
     batch.finish(dir)?;
     Ok(batch.row)
 }
@@ -535,7 +551,7 @@ pub(super) fn stress(dir: &Path) -> Result<Value> {
         .flat_map(|b| &mut b.misses)
         .collect::<Vec<_>>();
     records.sort_by_key(|m| m.tick);
-    contexts(48000, "stress", records.into_iter())?;
+    contexts(48000, "stress", records.into_iter(), ContextUse::Record)?;
     for b in &mut batches {
         b.row.clock_span_ns = [start, boundary];
         b.finish(dir)?;
@@ -620,16 +636,11 @@ pub(in crate::identity) fn validate(suite: &str, v: &Value, dir: &Path) -> Resul
             ensure(
                 row.clock_span_ns[1].checked_sub(row.clock_span_ns[0]) == Some(elapsed)
                     && row.first_tick == first
-                    && row.summary.callbacks == cycles + u64::from(i < remainder),
+                    && row.summary.callbacks == cycles + u64::from(i < remainder)
+                    && row.end_tick
+                        == (row.summary.callbacks - 1) * cycle + first + row.block as u64
+                    && row.max_at_tick % cycle == first,
                 "stress block inventory",
-            )?;
-            let raw: Vec<Miss> = serde_json::from_value(evidence::strict(&std::fs::read(
-                dir.join(row.filename()),
-            )?)?)?;
-            ensure(
-                raw.iter()
-                    .all(|m| m.tick < samples && m.tick % cycle == first),
-                "stress miss block position",
             )?;
         }
     } else {
@@ -646,8 +657,28 @@ pub(in crate::identity) fn validate(suite: &str, v: &Value, dir: &Path) -> Resul
             )?;
         }
     }
+    let mut stress_misses = Vec::new();
     for row in &rows {
-        row.grade(dir)?;
+        let mut misses = row.grade(dir)?;
+        if stress {
+            stress_misses.append(&mut misses);
+        } else {
+            contexts(
+                row.rate,
+                &row.activity,
+                misses.iter_mut(),
+                ContextUse::Verify,
+            )?;
+        }
+    }
+    if stress {
+        stress_misses.sort_by_key(|m| m.tick);
+        contexts(
+            48000,
+            "stress",
+            stress_misses.iter_mut(),
+            ContextUse::Verify,
+        )?;
     }
     if !stress && !probe {
         for group in rows.as_chunks::<{ ACTIVITIES.len() }>().0 {

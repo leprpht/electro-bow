@@ -183,7 +183,7 @@ impl Row {
     pub fn filename(&self) -> String {
         format!("{}-{}-{}.misses.json", self.rate, self.block, self.activity)
     }
-    pub fn grade(&self, dir: &Path) -> Result<()> {
+    pub fn grade(&self, dir: &Path) -> Result<Vec<Miss>> {
         let s = summarize(&self.histogram, self.block, self.rate)?;
         ensure(self.summary == s, "reconstructed callback distribution")?;
         let [start, end] = self.clock_span_ns;
@@ -256,7 +256,13 @@ impl Row {
                     && previous.is_none_or(|p| p < m.tick),
                 "deadline record identity",
             )?;
-            if self.activity != "stress" {
+            if self.activity == "stress" {
+                let cycle = super::matrix::STRESS.iter().sum::<usize>() as u64;
+                ensure(
+                    m.tick < self.end_tick && m.tick % cycle == self.first_tick,
+                    "stress miss block position",
+                )?;
+            } else {
                 let off = m.tick - self.first_tick;
                 ensure(
                     off < s.samples && off.is_multiple_of(self.block as u64),
@@ -266,6 +272,21 @@ impl Row {
             ensure(
                 m.disposition == m.attribution(),
                 "unsupported deadline attribution",
+            )?;
+            let c = &m.context;
+            ensure(
+                [
+                    c.active,
+                    c.closed,
+                    c.trial,
+                    c.launch,
+                    c.replacement,
+                    c.fault,
+                    c.close_with_a2,
+                ]
+                .into_iter()
+                .all(|mask| mask <= 3),
+                "callback lane mask domain",
             )?;
             unresolved |= m.disposition == "unresolved";
             previous = Some(m.tick);
@@ -303,6 +324,7 @@ impl Row {
                 "mean stereo CPU",
             )?;
         }
-        ensure(!unresolved, "unattributed callback deadline misses")
+        ensure(!unresolved, "unattributed callback deadline misses")?;
+        Ok(raw)
     }
 }

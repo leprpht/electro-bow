@@ -49,7 +49,7 @@ impl Analysis {
         }
     }
     fn reset(&mut self) {
-        self.ring.reset();
+        self.ring.reset_zero_filled();
         self.difference.fill(0.);
         self.normalized.fill(1.);
         self.rebase = 1;
@@ -58,41 +58,42 @@ impl Analysis {
         self.ring.push(x);
         let w = self.difference.len() - 2;
         let tail = self.ring.back(w);
-        if self.ring.valid >= 2 * w + 2 {
-            let mut k = 1;
-            while k < self.difference.len() {
-                let remaining = self.difference.len() - k;
-                let recent = self.ring.descending(k, remaining);
-                let expired = self.ring.descending(w + k, remaining);
-                let n = recent.len().min(expired.len());
-                for ((d, a), b) in self.difference[k..k + n]
-                    .iter_mut()
-                    .zip(recent.iter().rev())
-                    .zip(expired.iter().rev())
-                {
-                    let newest = x - a;
-                    let oldest = tail - b;
-                    *d += newest * newest - oldest * oldest;
-                }
-                k += n;
+        let mut k = 1;
+        while k < self.difference.len() {
+            let remaining = self.difference.len() - k;
+            let recent = self.ring.descending(k, remaining);
+            let expired = self.ring.descending(w + k, remaining);
+            let n = recent.len().min(expired.len());
+            for ((d, a), b) in self.difference[k..k + n]
+                .iter_mut()
+                .zip(recent.iter().rev())
+                .zip(expired.iter().rev())
+            {
+                let newest = x - a;
+                let oldest = tail - b;
+                *d += newest * newest - oldest * oldest;
             }
-        } else {
-            for k in 1..self.difference.len() {
-                let newest = x - self.ring.back(k);
-                let oldest = tail - self.ring.back(w + k);
-                self.difference[k] += newest * newest - oldest * oldest;
-            }
+            k += n;
         }
         if !hop {
             return;
         }
         let k = self.rebase;
-        self.difference[k] = (0..w)
-            .map(|i| {
-                let d = self.ring.back(i) - self.ring.back(i + k);
-                d * d
-            })
-            .sum();
+        // Walk lag pairs from newest to oldest across ring wraps. The
+        // unwritten part of this ring is physically +0 after prepare/reset.
+        let mut sum = -0.0;
+        let mut i = 0;
+        while i < w {
+            let a = self.ring.descending(i, w - i);
+            let b = self.ring.descending(i + k, w - i);
+            let n = a.len().min(b.len());
+            for (x, y) in a.iter().rev().zip(b.iter().rev()) {
+                let d = x - y;
+                sum += d * d;
+            }
+            i += n;
+        }
+        self.difference[k] = sum;
         self.rebase = if k == w + 1 { 1 } else { k + 1 };
         {
             let mut sum = 0.;
@@ -108,6 +109,8 @@ impl Analysis {
 pub struct Capture {
     pub levels: super::levels::Levels,
     hp: History,
+    a1_stage: FirStage,
+    i1_stage: FirStage,
     source: History,
     analysis: Analysis,
     prev: f64,
@@ -133,6 +136,8 @@ impl Capture {
     pub fn new(p: &Prepared) -> Self {
         Self {
             levels: Default::default(),
+            a1_stage: FirStage::default(),
+            i1_stage: FirStage::default(),
             hp: History::new(32 * p.a1.decimation + 1),
             source: History::new(p.window_max + p.hop / p.i1.decimation + 2),
             analysis: Analysis::new(p),
@@ -165,6 +170,8 @@ impl Capture {
     pub fn reset(&mut self) {
         self.retire();
         self.hp.reset();
+        self.a1_stage.target = 0;
+        self.i1_stage.target = 0;
         self.source.reset();
         self.analysis.reset();
         self.levels = Default::default();
@@ -200,12 +207,11 @@ impl Capture {
         self.levels.push(p, age, x, self.blocked, bands);
         self.prev = x;
         self.hp.push(self.blocked);
-        if next.is_multiple_of(p.a1.decimation as u64) {
-            self.analysis
-                .push(p.a1.apply(&self.hp), next.is_multiple_of(p.a2_hop as u64));
+        if let Some(x) = p.a1.tick(&self.hp, age, &mut self.a1_stage) {
+            self.analysis.push(x, next.is_multiple_of(p.a2_hop as u64));
         }
-        if next.is_multiple_of(p.i1.decimation as u64) {
-            self.source.push(p.i1.apply(&self.hp));
+        if let Some(x) = p.i1.tick(&self.hp, age, &mut self.i1_stage) {
+            self.source.push(x);
         }
     }
     pub fn update(&mut self, p: &Prepared, clock: super::Clock, frame: &super::Controller) {
@@ -367,5 +373,89 @@ impl Capture {
             clock.tick,
         ));
         self.job = Some(Job::new(p, s, clock.tick, count));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reset_invalidates_only_owned_stages() {
+        let p = Prepared::new(192000.).unwrap();
+        let mut lanes = [Capture::new(&p), Capture::new(&p)];
+        for age in 0..23 {
+            for (j, lane) in lanes.iter_mut().enumerate() {
+                lane.condition(&p, age, (age + j as u64) as f64, [0.; 2]);
+            }
+        }
+        lanes[0].reset();
+        assert_eq!([lanes[0].a1_stage.target, lanes[0].i1_stage.target], [0; 2]);
+        assert_eq!(
+            [lanes[1].a1_stage.target, lanes[1].i1_stage.target],
+            [23; 2]
+        );
+        lanes[1].retire();
+        assert_eq!(
+            [lanes[1].a1_stage.target, lanes[1].i1_stage.target],
+            [23; 2]
+        );
+    }
+
+    #[test]
+    fn lag_words_match_chronological_zero_fill() {
+        for fs in [32000., 44100., 55999.875, 192000.] {
+            let p = Prepared::new(fs).unwrap();
+            let mut analysis = Analysis::new(&p);
+            let w = (p.fs / p.a1.decimation as f64 / 65.).ceil() as usize;
+            for pass in 0..2 {
+                analysis.reset();
+                let mut samples = Vec::new();
+                let mut difference = vec![0.; w + 2];
+                let mut normalized = vec![1.; w + 2];
+                let mut rebase = 1;
+                // Visit every rebase lag across multiple wraps and resets.
+                for i in 0..4 * (w + 2) {
+                    let x = match i % 7 {
+                        0 => -0.,
+                        1 => f64::from_bits(1),
+                        _ => (i as f64 * 0.715 + f64::from(pass)).sin(),
+                    };
+                    samples.push(x);
+                    let back = |k| i.checked_sub(k).map_or(0., |j| samples[j]);
+                    let hop = i % 3 == 0;
+                    for (k, d) in difference.iter_mut().enumerate().skip(1) {
+                        let a = x - back(k);
+                        let b = back(w) - back(w + k);
+                        *d += a * a - b * b;
+                    }
+                    if hop {
+                        difference[rebase] = (0..w)
+                            .map(|j| {
+                                let d = back(j) - back(j + rebase);
+                                d * d
+                            })
+                            .sum();
+                        rebase = rebase % (w + 1) + 1;
+                        let mut sum = 0.;
+                        for k in 1..w + 2 {
+                            let d = difference[k].max(0.);
+                            sum += d;
+                            normalized[k] = if sum > 1e-12 { k as f64 * d / sum } else { 1. };
+                        }
+                    }
+                    analysis.push(x, hop);
+                    assert_eq!(analysis.rebase, rebase);
+                    for (actual, expected) in analysis
+                        .difference
+                        .iter()
+                        .zip(&difference)
+                        .chain(analysis.normalized.iter().zip(&normalized))
+                    {
+                        assert_eq!(actual.to_bits(), expected.to_bits());
+                    }
+                }
+            }
+        }
     }
 }

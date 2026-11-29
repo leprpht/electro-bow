@@ -140,7 +140,8 @@ pub(in crate::identity) fn run() -> Result<Value> {
     let rows = STRESS
         .into_iter()
         .map(|b| {
-            let row = example(48000, b, "stress", cycles, 120_000_000_000, t)?;
+            let mut row = example(48000, b, "stress", cycles, 120_000_000_000, t)?;
+            row.end_tick = (cycles - 1) * STRESS.iter().sum::<usize>() as u64 + t + b as u64;
             t += b as u64;
             Ok(row)
         })
@@ -151,6 +152,67 @@ pub(in crate::identity) fn run() -> Result<Value> {
     let samples = cycles * t;
     let mut stress = json!({"elapsed_ns":600_000_000_000u64,"blocks":5*cycles,"samples":samples,"heap":[0,0,0],"events":StressEvents::expected(samples),"rows":rows});
     inspect(dir, "i1-production-stress", &stress)?;
+    let b1 = &rows[3];
+    let peak = 22_000;
+    let h = Histogram::from([(100, cycles - 1), (peak, 1)]);
+    let summary = summarize(&h, 1, 48000)?;
+    let report = &mut stress["rows"][3];
+    report["histogram"] = json!(h);
+    report["summary"] = json!(summary);
+    report["outside_ns"] = json!(b1.elapsed_ns - summary.wall_ns);
+    let mut record = json!([Miss {
+        tick: 208,
+        block: 1,
+        rate: 48000,
+        workload: "stress".into(),
+        wall_ns: peak,
+        deadline_ns: summary.deadline_ns,
+        wall_start_ns: 100000,
+        cpu_resolution_ns: Some(42),
+        thread_start_ns: Some(5000),
+        thread_end_ns: Some(6000),
+        core_before: Some(4),
+        core_after: Some(4),
+        disposition: "off-thread interval".into(),
+        context: Context::default(),
+    }]);
+    let path = dir.join(b1.filename());
+    evidence::atomic(&path, &record)?;
+    inspect(dir, "i1-production-stress", &stress)?;
+    for (patch, label) in [
+        (
+            json!({"active":255,"closed":255,"replacement":255,"reset":true}),
+            "callback lane mask domain",
+        ),
+        (
+            json!({"active":1,"trial":2}),
+            "replayed callback event context",
+        ),
+        (
+            json!({"reset":true,"a1_fir":true}),
+            "replayed callback event context",
+        ),
+        (
+            json!({"fault":2,"launch":1}),
+            "replayed callback event context",
+        ),
+    ] {
+        let mut changed = record.clone();
+        changed[0]["context"]
+            .as_object_mut()
+            .unwrap()
+            .extend(patch.as_object().unwrap().clone());
+        evidence::atomic(&path, &changed)?;
+        reject(inspect(dir, "i1-production-stress", &stress), label)?;
+        receipts.push(label);
+    }
+    record[0]["tick"] = json!(209);
+    evidence::atomic(&path, &record)?;
+    reject(
+        inspect(dir, "i1-production-stress", &stress),
+        "stress miss block position",
+    )?;
+    receipts.push("stress miss block position");
     stress["events"]["replacements"] = json!(0);
     reject(
         inspect(dir, "i1-production-stress", &stress),

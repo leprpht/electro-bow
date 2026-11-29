@@ -6,6 +6,15 @@ pub struct Fir {
     half: Box<[f64]>,
 }
 
+const STAGED_PAIRS: usize = 32;
+
+#[derive(Default)]
+pub(super) struct FirStage {
+    products: [f64; STAGED_PAIRS],
+    // Reset-relative target tick. Zero cannot be a staged emission.
+    pub(super) target: u64,
+}
+
 impl Fir {
     fn new(decimation: usize) -> Self {
         let mid = 16 * decimation;
@@ -23,8 +32,33 @@ impl Fir {
         }
         Self { decimation, half }
     }
-    pub fn apply(&self, history: &History) -> f64 {
+    pub(super) fn tick(&self, history: &History, age: u64, stage: &mut FirStage) -> Option<f64> {
+        let phase = (age + 1) % self.decimation as u64;
         let mid = self.half.len() - 1;
+        if phase == 0 {
+            let products = if stage.target == age && age != 0 {
+                &stage.products[..]
+            } else {
+                &[]
+            };
+            stage.target = 0;
+            return Some(self.apply(history, products));
+        }
+        if phase + 1 == self.decimation as u64 && mid > STAGED_PAIRS {
+            // At T-1, both T-relative lags are one smaller. History::back
+            // supplies the same positive zero for a sample predating reset.
+            for (offset, product) in stage.products.iter_mut().enumerate() {
+                let i = mid - STAGED_PAIRS + offset;
+                *product = self.half[i] * (history.back(i - 1) + history.back(2 * mid - i - 1));
+            }
+            stage.target = age + 1;
+        }
+        None
+    }
+
+    fn apply(&self, history: &History, staged: &[f64]) -> f64 {
+        let mid = self.half.len() - 1;
+        let direct = &self.half[..mid - staged.len()];
         let mut sum = 0.;
         if history.valid > 2 * mid {
             // Split only at ring wraps. Both operands then advance through
@@ -34,7 +68,7 @@ impl Fir {
             let oldest = (newest_end + n - (2 * mid + 1)) % n;
             let mut hi = newest_end;
             let mut lo = oldest;
-            let mut coeff = &self.half[..mid];
+            let mut coeff = direct;
             while !coeff.is_empty() {
                 let len = hi.min(n - lo).min(coeff.len());
                 let newer = history.samples[hi - len..hi].iter().rev();
@@ -47,11 +81,14 @@ impl Fir {
                 lo = if lo + len == n { 0 } else { lo + len };
             }
         } else {
-            for (i, &c) in self.half[..mid].iter().enumerate() {
+            for (i, &c) in direct.iter().enumerate() {
                 sum += c * (history.back(i) + history.back(2 * mid - i));
             }
         }
 
+        for product in staged {
+            sum += product;
+        }
         sum + self.half[mid] * history.back(mid)
     }
     pub fn bytes(&self) -> usize {
@@ -131,6 +168,10 @@ impl History {
         self.next = 0;
         self.valid = 0;
     }
+    pub(super) fn reset_zero_filled(&mut self) {
+        self.reset();
+        self.samples.fill(0.);
+    }
     pub fn push(&mut self, x: f64) {
         self.samples[self.next] = x;
         self.next += 1;
@@ -162,5 +203,89 @@ impl History {
     }
     pub fn bytes(&self) -> usize {
         size_of_val(&*self.samples)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Literal chronological history, independent of the production ring
+    // traversal and of the staging buffers. Sample zero precedes all input.
+    fn direct(fir: &Fir, samples: &[f64]) -> f64 {
+        let back = |k: usize| samples.len().checked_sub(k + 1).map_or(0., |i| samples[i]);
+        let mid = fir.half.len() - 1;
+        let mut sum = 0.;
+        for (i, &c) in fir.half[..mid].iter().enumerate() {
+            sum += c * (back(i) + back(2 * mid - i));
+        }
+        sum + fir.half[mid] * back(mid)
+    }
+
+    #[test]
+    fn staged_words_and_ownership() {
+        let mut rates = vec![
+            32000.,
+            44100.,
+            48000.,
+            88200.,
+            96000.,
+            176400.,
+            192000.,
+            32008.333333333336,
+            97531.375,
+        ];
+        for hz in (40000..=192000).step_by(8000) {
+            let fs = f64::from(hz);
+            rates.extend([fs.next_down(), fs]);
+            if fs < 192000. {
+                rates.push(fs.next_up());
+            }
+        }
+        let mut emissions = 0;
+        for fs in rates {
+            let p = Prepared::new(fs).unwrap();
+            let capacity = 32 * p.a1.decimation + 1;
+            let mut lanes = [0, 1].map(|_| {
+                (
+                    History::new(capacity),
+                    Vec::new(),
+                    [FirStage::default(), FirStage::default()],
+                )
+            });
+            let mut state = 37u64;
+            for tick in 0..4 * capacity {
+                for (lane, (ring, samples, stages)) in lanes.iter_mut().enumerate() {
+                    // Reset one lane between staging and emission, leaving its
+                    // peer's words intact. Reset again after the nonfinite tail.
+                    if (lane == 0 && tick == 2 * capacity - 3) || tick == 3 * capacity {
+                        ring.reset();
+                        samples.clear();
+                        stages.iter_mut().for_each(|s| s.target = 0);
+                    }
+                    state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    let x = match tick {
+                        t if t == 3 * capacity - 15 => f64::INFINITY,
+                        t if t == 3 * capacity - 9 => f64::from_bits(0x7ff8_0000_0000_0012),
+                        t if t % 13 == 0 => -0.,
+                        t if t % 7 == 0 => f64::from_bits(1),
+                        _ => (state as i64) as f64 / (i64::MAX as f64),
+                    };
+                    let age = samples.len();
+                    samples.push(x);
+                    ring.push(x);
+                    for (fir, stage) in [&p.a1, &p.i1].into_iter().zip(stages) {
+                        let value = fir.tick(ring, age as u64, stage);
+                        assert_eq!(value.is_some(), (age + 1).is_multiple_of(fir.decimation));
+                        if let Some(y) = value {
+                            let expected = direct(fir, samples);
+                            assert_eq!(y.to_bits(), expected.to_bits(), "{fs} {tick} lane {lane}");
+                            emissions += 1;
+                        }
+                    }
+                }
+            }
+        }
+        eprintln!("{emissions} matched emission words");
     }
 }
