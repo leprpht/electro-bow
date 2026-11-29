@@ -293,3 +293,65 @@ fn corrected_contract_requires_graded_results_and_run_local_traces() {
     publish(file, &trace);
     rejects(&inspect, "graded i1-contract trace ordinary.f64le");
 }
+
+/// Run with ELECTROBOW_A2_POSITIVE pointing at the passing qualification root.
+#[test]
+#[ignore = "requires a matching completed pitch-final qualification"]
+fn final_a2_review_10_rehashed_receipts() {
+    use sha2::{Digest, Sha256};
+    let source = PathBuf::from(std::env::var_os("ELECTROBOW_A2_POSITIVE").unwrap());
+    let suite = "pitch-final";
+    assert!(
+        cmd(&source, &["inspect", suite])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let original = current(&source, suite);
+    let id = original["run_id"].as_str().unwrap();
+    for (file, reason) in [
+        ("rows.jsonl", "registered pitch lattice"),
+        ("timings.json", "registered resource measurements"),
+    ] {
+        let tmp = tempfile::tempdir().unwrap();
+        let dest = tmp.path().join(suite);
+        let run = dest.join(id);
+        fs::create_dir_all(&run).unwrap();
+        fs::copy(
+            source.join(suite).join("runner.lock"),
+            dest.join("runner.lock"),
+        )
+        .unwrap();
+        for entry in fs::read_dir(source.join(suite).join(id)).unwrap() {
+            let entry = entry.unwrap();
+            fs::copy(entry.path(), run.join(entry.file_name())).unwrap();
+        }
+        let data = fs::read(run.join(file)).unwrap();
+        let bytes = if file == "rows.jsonl" {
+            let split = data.iter().position(|b| *b == b'\n').unwrap();
+            let mut row: Value = serde_json::from_slice(&data[..split]).unwrap();
+            row["decimation"] = 0.into();
+            row["H"] = 0.into();
+            row["first_ms"] = Value::Null;
+            let mut bytes = serde_json::to_vec(&row).unwrap();
+            bytes.extend_from_slice(&data[split..]);
+            bytes
+        } else {
+            let mut rows: Value = serde_json::from_slice(&data).unwrap();
+            let row = rows[0].as_object_mut().unwrap();
+            row.remove("worker_stack_bytes").unwrap();
+            row.remove("blocks").unwrap();
+            serde_json::to_vec(&rows).unwrap()
+        };
+        let mut receipt = original.clone();
+        receipt["artifacts"][file] = format!("{:x}", Sha256::digest(&bytes)).into();
+        fs::write(run.join(file), bytes).unwrap();
+        let receipt = serde_json::to_vec(&receipt).unwrap();
+        fs::write(run.join("receipt.json"), &receipt).unwrap();
+        fs::write(dest.join("current.json"), receipt).unwrap();
+        let result = cmd(tmp.path(), &["inspect", suite]).output().unwrap();
+        assert!(!result.status.success());
+        let error = String::from_utf8(result.stderr).unwrap();
+        assert!(error.contains(reason), "{error}");
+    }
+}

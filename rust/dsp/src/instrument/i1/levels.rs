@@ -39,6 +39,18 @@ impl Levels {
             self.hop = (self.hop + 1) % 7;
         }
     }
+    pub(crate) fn fast(&self) -> f64 {
+        self.power[0].max(0.).sqrt()
+    }
+    pub(crate) fn slow(&self) -> f64 {
+        self.power[1].max(0.).sqrt()
+    }
+    pub(crate) fn brightness(&self) -> f64 {
+        self.power[3] / (self.power[2] + self.power[3] + 1e-12)
+    }
+    pub(crate) fn amplitude_ago(&self, hops: usize) -> f64 {
+        self.amplitudes[(self.hop + 6 - hops) % 7]
+    }
     pub fn signed_peak(&self) -> f64 {
         let mut best = Peak::default();
         for &peak in &self.peaks {

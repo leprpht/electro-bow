@@ -1,9 +1,9 @@
 //! Private causal monophonic estimator. Each instance owns one generation of one lane.
-use super::i1::prepared::{History, Prepared};
+use super::i1::prepared::Prepared;
 use std::f64::consts::PI;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Frame {
+pub struct Frame {
     pub rejection: Option<Rejection>,
     pub generation: u64,
     pub end: u64,
@@ -17,53 +17,15 @@ pub(crate) struct Frame {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Rejection {
+pub enum Rejection {
     Warming,
     InvalidSource,
+    UnsupportedBand,
     NoPeriod,
     OutsideRange,
     Ambiguous,
 }
 
-// Duplicated history makes age slices contiguous even across the wrap.
-struct Ages {
-    values: Box<[f64]>,
-    head: usize,
-}
-impl Ages {
-    fn new(n: usize) -> Self {
-        Self {
-            values: vec![0.; 2 * n].into(),
-            head: 0,
-        }
-    }
-    fn push(&mut self, x: f64) {
-        let n = self.values.len() / 2;
-        self.head = if self.head == 0 { n - 1 } else { self.head - 1 };
-        self.values[self.head] = x;
-        self.values[self.head + n] = x;
-    }
-    fn ages(&self) -> &[f64] {
-        &self.values[self.head..self.head + self.values.len() / 2]
-    }
-}
-
-pub(crate) struct Lane {
-    p: Prepared,
-    hp: History,
-    state: f64,
-    prev: f64,
-    energy: f64,
-    age: u64,
-    origin: u64,
-    generation: u64,
-    clean: u64,
-    phases: [Ages; 4],
-    kernels: [[f64; 16]; 3],
-    pub(crate) differences: Box<[f64]>,
-    pub(crate) cmnd: Box<[f64]>,
-    rebase: usize,
-}
 fn vertex(a: f64, b: f64, c: f64) -> (f64, f64) {
     let curvature = a - 2. * b + c;
     let slope = (c - a) * 0.5;
@@ -74,10 +36,13 @@ fn vertex(a: f64, b: f64, c: f64) -> (f64, f64) {
     };
     (u, b + u * (slope + 0.5 * u * curvature))
 }
-impl Lane {
-    pub(crate) fn prepare(rate: f64) -> Option<Self> {
-        let p = Prepared::new(rate)?;
-        let w = (rate / p.a1.decimation as f64 / 65.).ceil() as usize;
+
+pub struct Selector {
+    kernels: [[f64; 16]; 3],
+}
+
+impl Default for Selector {
+    fn default() -> Self {
         let kernels = std::array::from_fn(|phase| {
             let mut kernel = std::array::from_fn(|j| {
                 let x = j as f64 - 7. - (phase + 1) as f64 / 4.;
@@ -90,125 +55,79 @@ impl Lane {
             }
             kernel
         });
-        Some(Self {
-            hp: History::new(32 * p.a1.decimation + 1),
-            p,
-            state: 0.,
-            prev: 0.,
-            energy: 0.,
-            age: 0,
-            origin: 0,
-            generation: 0,
-            clean: 0,
-            phases: std::array::from_fn(|_| Ages::new(2 * w + 2)),
-            kernels,
-            differences: vec![0.; w + 2].into(),
-            cmnd: vec![1.; w + 2].into(),
-            rebase: 1,
-        })
+        Self { kernels }
     }
-    pub(crate) fn reset(&mut self, generation: u64, origin: u64) {
-        self.hp.reset();
-        for phase in &mut self.phases {
-            phase.values.fill(0.);
-            phase.head = 0;
-        }
-        self.differences.fill(0.);
-        self.cmnd.fill(1.);
-        self.state = 0.;
-        self.prev = 0.;
-        self.energy = 0.;
-        self.age = 0;
-        self.clean = 0;
-        self.origin = origin;
-        self.generation = generation;
-        self.rebase = 1;
-    }
-    pub(crate) fn push(&mut self, x: f64) -> Option<Frame> {
-        // The source boundary uses sanitized FS values. Reject malformed replay samples.
-        let x = if x.is_finite() {
-            self.clean = self.clean.saturating_add(1);
-            x.clamp(-16., 16.)
-        } else {
-            self.clean = 0;
-            0.
-        };
-        self.state = self.p.hp * (self.state + x - self.prev);
-        self.prev = x;
-        self.energy += self.p.rms_alpha * (self.state * self.state - self.energy);
-        self.hp.push(self.state);
-        self.age += 1;
-        let d = self.p.a1.decimation;
-        if !self.age.is_multiple_of(d as u64) {
-            return None;
-        }
-        self.phases[0].push(self.p.a1.apply(&self.hp));
-        let (integer, fractional) = self.phases.split_at_mut(1);
-        let z = integer[0].ages();
-        for (phase, kernel) in fractional.iter_mut().zip(&self.kernels) {
-            // Current fractional sample is at age 7 + phase/4.
-            phase.push(z.iter().zip(kernel).map(|(x, h)| x * h).sum());
-        }
-        let w = self.differences.len() - 2;
-        for (k, v) in self.differences.iter_mut().enumerate().skip(1) {
-            *v += (z[0] - z[k]).powi(2) - (z[w] - z[w + k]).powi(2);
-        }
-        if !self.age.is_multiple_of(self.p.a2_hop as u64) {
-            return None;
-        }
-        let k = self.rebase;
-        self.differences[k] = z[..w]
-            .iter()
-            .zip(&z[k..])
-            .map(|(a, b)| (a - b).powi(2))
-            .sum();
-        self.rebase = 1 + k % (w + 1);
-        let mut sum = 0.;
-        for (k, (&v, c)) in self
-            .differences
-            .iter()
-            .zip(&mut self.cmnd)
-            .enumerate()
-            .skip(1)
-        {
-            let v = v.max(0.);
-            sum += v;
-            *c = if sum > 1e-12 { k as f64 * v / sum } else { 1. };
-        }
+}
+
+impl Selector {
+    pub(crate) fn frame(
+        &self,
+        p: &Prepared,
+        clock: super::i1::Clock,
+        capture: &super::i1::capture::Capture,
+    ) -> Frame {
+        let end = clock.tick;
+        let age = end - clock.origin + 1;
+        let d = p.a1.decimation;
+        let a = &capture.analysis;
+        let w = a.normalized.len() - 2;
         let span = ((2 * w + 32) * d + 1) as u64;
-        let end = self.origin.checked_add(self.age - 1)?;
-        let valid = self.age >= ((2 * w + 1) * d) as u64 && self.clean >= self.age.min(span);
-        let decision = if valid {
-            self.select()
-        } else if self.clean < self.age.min(span) {
+        let valid = age >= ((2 * w + 1) * d) as u64 && capture.clean >= age.min(span);
+        let decision = if capture.clean < age.min(span) {
             Err(Rejection::InvalidSource)
-        } else {
+        } else if !valid {
             Err(Rejection::Warming)
+        } else {
+            self.select(p, capture)
         };
         let chosen = decision.ok();
         let quality = chosen.map_or(0., |(_, depth)| 1. - depth);
-        Some(Frame {
+        Frame {
             rejection: decision.err(),
-            generation: self.generation,
+            generation: clock.generation,
             end,
-            first: self.origin + (self.age.saturating_sub(span)),
+            first: clock.origin + age.saturating_sub(span),
             valid,
-            hz: chosen.map(|(hz, _)| hz),
+            hz: chosen.map(|x| x.0),
             quality,
-            fast: self.energy.max(0.).sqrt(),
-            start: chosen.is_some_and(|(_, depth)| depth < 0.15) && quality >= 0.85,
+            fast: capture.levels.fast(),
+            start: chosen.is_some_and(|x| x.1 < 0.15) && quality >= 0.85,
             follow: chosen.is_some() && quality >= 0.74,
-        })
+        }
     }
-    pub(crate) fn select(&self) -> Result<(f64, f64), Rejection> {
-        let w = self.cmnd.len() - 2;
-        let fa = self.p.fs / self.p.a1.decimation as f64;
-        let z = self.phases[0].ages();
+
+    fn select(
+        &self,
+        p: &Prepared,
+        capture: &super::i1::capture::Capture,
+    ) -> Result<(f64, f64), Rejection> {
+        let cmnd = &capture.analysis.normalized;
+        let w = cmnd.len() - 2;
+        let fa = p.fs / p.a1.decimation as f64;
+        // W <= 154. Reconstruct quarter-sample ages from the shared A1 ring
+        // only on a due hop. Both stereo lanes use the same bounded stack space.
+        let mut z = [0.; 310];
+        let z = &mut z[..2 * w + 2];
+        for (i, x) in z.iter_mut().enumerate() {
+            *x = capture.analysis.ring.back(i);
+        }
+        let h = p.a2_hop / p.a1.decimation;
+        let band = z[..h].iter().map(|x| x * x).sum::<f64>() / h as f64;
+        if band < (1e-10_f64).max(1e-6 * capture.source_power) {
+            return Err(Rejection::UnsupportedBand);
+        }
+        let mut shifted = [[0.; 310]; 3];
+        for (row, kernel) in shifted.iter_mut().zip(&self.kernels) {
+            for (dest, window) in row.iter_mut().zip(z.windows(16)) {
+                *dest = window.iter().zip(kernel).map(|(x, h)| x * h).sum();
+            }
+        }
+        let phases: [&[f64]; 4] = [z, &shifted[0], &shifted[1], &shifted[2]];
         let reference = &z[8..w - 8];
         let mut best = None;
         let mut best_error = f64::INFINITY;
         for t in 2..=w {
-            let (a, b, c) = (self.cmnd[t - 1], self.cmnd[t], self.cmnd[t + 1]);
+            let (a, b, c) = (cmnd[t - 1], cmnd[t], cmnd[t + 1]);
             if b > a || b >= c {
                 continue;
             }
@@ -221,7 +140,7 @@ impl Lane {
                 let quarter = 4 * t + j - 3;
                 let phase = quarter % 4;
                 let delay = 8 + quarter / 4 - if phase == 0 { 0 } else { 7 };
-                let shifted = &self.phases[phase].ages()[delay..delay + reference.len()];
+                let shifted = &phases[phase][delay..delay + reference.len()];
                 let (mut diff, mut energy) = (0., 0.);
                 for (&x, &y) in reference.iter().zip(shifted) {
                     diff += (x - y).powi(2);
@@ -282,5 +201,52 @@ impl Lane {
             return Err(Rejection::Ambiguous);
         }
         Ok((hz, depth))
+    }
+}
+
+/// Single-lane adapter for the registered isolated pitch replay.
+#[cfg(feature = "i1-replay")]
+pub struct Lane {
+    p: Prepared,
+    capture: super::i1::capture::Capture,
+    selector: Selector,
+    clock: super::i1::Clock,
+}
+#[cfg(feature = "i1-replay")]
+impl Lane {
+    pub fn prepare(fs: f64) -> Option<Self> {
+        let p = Prepared::new(fs)?;
+        Some(Self {
+            capture: super::i1::capture::Capture::new(&p),
+            p,
+            selector: Default::default(),
+            clock: Default::default(),
+        })
+    }
+    pub fn reset(&mut self, generation: u64, origin: u64) {
+        self.capture.reset();
+        self.clock = super::i1::Clock {
+            generation,
+            origin,
+            tick: origin,
+        };
+    }
+    pub fn push(&mut self, x: f64) -> Option<Frame> {
+        let age = self.clock.tick - self.clock.origin;
+        self.capture.condition(&self.p, age, x, [0.; 2]);
+        let frame = (age + 1)
+            .is_multiple_of(self.p.a2_hop as u64)
+            .then(|| self.selector.frame(&self.p, self.clock, &self.capture));
+        self.clock.tick += 1;
+        frame
+    }
+    pub fn differences(&self) -> &[f64] {
+        &self.capture.analysis.difference
+    }
+    pub fn cmnd(&self) -> &[f64] {
+        &self.capture.analysis.normalized
+    }
+    pub fn select(&self) -> Result<(f64, f64), Rejection> {
+        self.selector.select(&self.p, &self.capture)
     }
 }

@@ -1,11 +1,7 @@
 //! Replay the private DSP source and compare with chronological direct sums.
 use super::*;
-#[path = "../../../../rust/dsp/src/instrument/a2.rs"]
-mod actual;
+use electrobow_dsp::i1_replay::pitch as actual;
 mod diagnostics;
-mod i1 {
-    pub(crate) use electrobow_dsp::i1_replay::prepared;
-}
 fn samples_at_quarters(z: &[f64]) -> Vec<[f64; 4]> {
     let mut out = vec![[0.; 4]; z.len()];
     for (i, v) in out.iter_mut().enumerate() {
@@ -41,6 +37,20 @@ fn minimum(y: &[f64]) -> (f64, f64) {
     (dx, y[1] + 0.5 * dx * (y[2] - y[0] + dx * second))
 }
 fn reference(w: &Windows, quarters: &[[f64; 4]], end: usize, c: &[f64]) -> Option<(f64, f64)> {
+    let host_end = (end + 1) * w.dec - 16 * w.dec;
+    let source = w.conditioned[host_end - w.h * w.dec..host_end]
+        .iter()
+        .map(|x| x * x)
+        .sum::<f64>()
+        / (w.h * w.dec) as f64;
+    let band = w.samples[end + 1 - w.h..=end]
+        .iter()
+        .map(|x| x * x)
+        .sum::<f64>()
+        / w.h as f64;
+    if band < (1e-10_f64).max(1e-6 * source) {
+        return None;
+    }
     let mut candidates = Vec::new();
     for t in 2..w.k {
         if c[t] > c[t - 1] || c[t] >= c[t + 1] {
@@ -162,16 +172,16 @@ pub(crate) fn run(dir: &Path) -> Result<Value> {
                 } else {
                     1.
                 };
-                maxima[0] = maxima[0].max((lane.differences[k] - d[k]).abs());
+                maxima[0] = maxima[0].max((lane.differences()[k] - d[k]).abs());
                 ensure(
-                    (lane.differences[k] - d[k]).abs() < 1e-8,
+                    (lane.differences()[k] - d[k]).abs() < 1e-8,
                     "direct difference",
                 )?;
                 // Near silence normalization amplifies binary64 recurrence drift.
                 if sum > 1e-8 {
-                    maxima[1] = maxima[1].max((lane.cmnd[k] - normalized[k]).abs());
+                    maxima[1] = maxima[1].max((lane.cmnd()[k] - normalized[k]).abs());
                     ensure(
-                        (lane.cmnd[k] - normalized[k]).abs() < 1e-5,
+                        (lane.cmnd()[k] - normalized[k]).abs() < 1e-5,
                         "direct normalization",
                     )?;
                 }
@@ -266,6 +276,7 @@ fn grade_rows(reader: impl std::io::BufRead) -> Result<usize> {
     let mut failed = Vec::new();
     let mut count = 0;
     let mut inventory = Sha256::new();
+    let mut first_ticks = Sha256::new();
     for record in cases() {
         let c = record?;
         for mode in ["start", "follow"] {
@@ -288,6 +299,54 @@ fn grade_rows(reader: impl std::io::BufRead) -> Result<usize> {
                 "coverage arithmetic",
             )?;
             let window = v["window"].as_u64().ok_or("window")?;
+            let d = (c.fs / 8000) as usize;
+            let fa = f64::from(c.fs) / d as f64;
+            let w = (fa / 65.).ceil() as usize;
+            let h = (0.005 * fa).round() as usize;
+            let hop = h * d;
+            let earliest = (c.score_from + 1).max((2 * w + 1) * d).div_ceil(hop) * hop - 1;
+            let slots = c.score_until.saturating_sub(earliest).div_ceil(hop);
+            ensure(
+                v["decimation"] == d
+                    && v["analysis_hz"] == fa
+                    && v["H"] == h
+                    && v["W"] == w
+                    && v["K"] == w + 1
+                    && v["score_from"] == c.score_from
+                    && v["score_until"] == c.score_until
+                    && v["stimulus_start"] == c.stimulus_start
+                    && window == slots as u64
+                    && eligible <= window,
+                "registered pitch lattice",
+            )?;
+            let first = if accepted == 0 {
+                ensure(
+                    v["first_ms"].is_null() && v["median_hz"].is_null(),
+                    "empty pitch observation",
+                )?;
+                0
+            } else {
+                let ms = v["first_ms"]
+                    .as_f64()
+                    .filter(|t| t.is_finite() && *t >= 0.)
+                    .ok_or("first accepted time")?;
+                let offset = (ms * f64::from(c.fs) / 1000.).round() as usize;
+                let tick = offset
+                    .checked_add(c.stimulus_start)
+                    .ok_or("first sample overflow")?;
+                ensure(
+                    ms == offset as f64 * 1000. / f64::from(c.fs)
+                        && tick >= earliest
+                        && tick < c.score_until
+                        && (tick + 1).is_multiple_of(hop)
+                        && accepted <= (c.score_until - tick).div_ceil(hop) as u64,
+                    "first accepted clock",
+                )?;
+                tick
+            };
+            if c.group != "DI" {
+                first_ticks.update(format!("{} {mode} {first}\n", c.sha256));
+            }
             inventory.update(format!("{} {mode} {window} {eligible}\n", c.sha256));
             if accepted > 0 {
                 ensure(
@@ -340,6 +399,11 @@ fn grade_rows(reader: impl std::io::BufRead) -> Result<usize> {
         "frozen window and eligibility inventory",
     )?;
     ensure(
+        format!("{:x}", first_ticks.finalize())
+            == "43794dc9e7bc652822711634a1a21ea611e2d84df78722338659139125c8f4e3",
+        "registered first labeled observations",
+    )?;
+    ensure(
         count == 13450 && rows.next().is_none(),
         "final result inventory",
     )?;
@@ -379,6 +443,7 @@ fn check_di(dir: &Path) -> Result<()> {
         let hop = (0.005 * fa).round() as usize * d;
         let w = (fa / 65.).ceil() as usize;
         let mut counts = [0u64; 2];
+        let mut first = [None, None];
         let mut windows = 0;
         for end in (hop - 1..case.score_until).step_by(hop) {
             if end + 1 < (2 * w + 1) * d || end < case.score_from {
@@ -407,7 +472,10 @@ fn check_di(dir: &Path) -> Result<()> {
                         && !follow
                         && matches!(
                             &r[8],
-                            "Some(NoPeriod)" | "Some(OutsideRange)" | "Some(Ambiguous)"
+                            "Some(UnsupportedBand)"
+                                | "Some(NoPeriod)"
+                                | "Some(OutsideRange)"
+                                | "Some(Ambiguous)"
                         ),
                     "DI withheld",
                 )?;
@@ -420,9 +488,22 @@ fn check_di(dir: &Path) -> Result<()> {
                     "DI voiced",
                 )?;
             }
+            for (entry, on) in first.iter_mut().zip([start, follow]) {
+                if on {
+                    entry.get_or_insert(
+                        (end - case.stimulus_start) as f64 * 1000. / f64::from(case.fs),
+                    );
+                }
+            }
             counts[0] += u64::from(start);
             counts[1] += u64::from(follow);
             windows += 1;
+        }
+        for (bytes, time) in pair.iter().zip(first) {
+            ensure(
+                crate::evidence::strict(bytes.as_bytes())?["first_ms"].as_f64() == time,
+                "first accepted DI sample",
+            )?;
         }
         ensure(
             row["window"] == windows

@@ -32,10 +32,10 @@ enum Phase {
 
 /// Rolling sum of squared differences for each supported A2 lag. The injected
 /// controller supplies pitch. The bounded rebase refreshes one lag per hop.
-struct Analysis {
-    ring: History,
-    difference: Box<[f64]>,
-    normalized: Box<[f64]>,
+pub(crate) struct Analysis {
+    pub(crate) ring: History,
+    pub(crate) difference: Box<[f64]>,
+    pub(crate) normalized: Box<[f64]>,
     rebase: usize,
 }
 impl Analysis {
@@ -110,7 +110,10 @@ pub struct Capture {
     pub levels: super::levels::Levels,
     hp: History,
     source: History,
-    analysis: Analysis,
+    pub(crate) analysis: Analysis,
+    pub(crate) clean: u64,
+    pub(crate) source_power: f64,
+    power_sum: f64,
     prev: f64,
     blocked: f64,
     support: [Option<Support>; 24],
@@ -137,6 +140,9 @@ impl Capture {
             hp: History::new(32 * p.a1.decimation + 1),
             source: History::new(p.window_max + p.hop / p.i1.decimation + 2),
             analysis: Analysis::new(p),
+            clean: 0,
+            source_power: 0.,
+            power_sum: 0.,
             prev: 0.,
             blocked: 0.,
             support: [None; 24],
@@ -169,6 +175,9 @@ impl Capture {
         self.source.reset();
         self.analysis.reset();
         self.levels = Default::default();
+        self.clean = 0;
+        self.power_sum = 0.;
+        self.source_power = 0.;
         self.prev = 0.;
         self.blocked = 0.;
         self.last_epoch = 0;
@@ -196,11 +205,23 @@ impl Capture {
         self.last_window = None;
     }
     pub fn condition(&mut self, p: &Prepared, age: u64, x: f64, bands: [f64; 2]) {
+        let x = if x.is_finite() {
+            self.clean = self.clean.saturating_add(1);
+            x.clamp(-16., 16.)
+        } else {
+            self.clean = 0;
+            0.
+        };
         let next = age + 1;
         self.blocked = p.hp * (self.blocked + x - self.prev);
         self.levels.push(p, age, x, self.blocked, bands);
         self.prev = x;
         self.hp.push(self.blocked);
+        self.power_sum += self.hp.back(16 * p.a1.decimation).powi(2);
+        if next.is_multiple_of(p.a2_hop as u64) {
+            self.source_power = self.power_sum / p.a2_hop as f64;
+            self.power_sum = 0.;
+        }
         if next.is_multiple_of(p.a1.decimation as u64) {
             self.analysis
                 .push(p.a1.apply(&self.hp), next.is_multiple_of(p.a2_hop as u64));

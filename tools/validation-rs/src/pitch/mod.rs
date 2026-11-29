@@ -44,6 +44,7 @@ pub(crate) fn fir(dec: usize) -> Vec<f64> {
     values
 }
 struct Windows {
+    conditioned: Vec<f64>,
     samples: Vec<f64>,
     host: Vec<usize>,
     above: Vec<bool>,
@@ -147,6 +148,7 @@ fn analysis(x: &[f64], c: &Case) -> Result<Windows> {
         }
     }
     Ok(Windows {
+        conditioned: raw,
         samples: z,
         host,
         above,

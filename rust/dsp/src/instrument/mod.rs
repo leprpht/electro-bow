@@ -2,7 +2,7 @@
 #![forbid(unsafe_code)]
 
 #[allow(dead_code)]
-mod a2;
+pub(crate) mod a2;
 mod body;
 #[allow(dead_code)]
 pub(crate) mod i1;

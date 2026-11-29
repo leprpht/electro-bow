@@ -311,8 +311,45 @@ pub(super) fn inspect(dir: &Path) -> Result<()> {
         "DI trajectory and credits",
     )?;
     let timings = crate::evidence::strict(&fs::read(dir.join("timings.json"))?)?;
+    ensure(
+        timings.as_array().is_some_and(|v| v.len() == 4),
+        "timing rate inventory",
+    )?;
     for (i, rate) in [32000, 39999, 48000, 192000].into_iter().enumerate() {
         let r = &timings[i];
+        let d = rate / 8000;
+        let hop = d * (0.005 * rate as f64 / d as f64).round() as usize;
+        let w = (rate as f64 / d as f64 / 65.).ceil() as usize;
+        let hops = rate / hop;
+        let counts = [
+            rate - rate / d,
+            rate / d - hops,
+            hops,
+            hops - ((2 * w + 1) * d - 1) / hop,
+        ];
+        ensure(
+            r["hop"] == hop
+                && r["ordinary_batch_ns_per_tick"]
+                    .as_f64()
+                    .is_some_and(|v| v > 0.)
+                && r["allocator_usable"]
+                    .as_u64()
+                    .is_some_and(|v| v > 0 || !cfg!(target_os = "macos"))
+                && r.get("worker_stack_bytes").is_some_and(|v| {
+                    if cfg!(unix) {
+                        v.as_u64().is_some_and(|n| n > 0 && n <= 1024 * 1024)
+                    } else {
+                        v.is_null()
+                    }
+                })
+                && r["blocks"].as_array().is_some_and(|rows| {
+                    rows.len() == 4
+                        && rows.iter().zip([1, 16, 64, 127]).all(|(v, b)| {
+                            v["block"] == b && v["max_ns"].as_u64().is_some_and(|n| n > 0)
+                        })
+                }),
+            "registered resource measurements",
+        )?;
         ensure(
             r["fs"] == rate
                 && r["live_ops"] == json!([0, 0, 0])
@@ -321,8 +358,11 @@ pub(super) fn inspect(dir: &Path) -> Result<()> {
                     .as_array()
                     .is_some_and(|v| {
                         v.len() == 4
-                            && v.iter().all(|r| {
-                                r["samples"].as_u64().is_some_and(|n| n > 0)
+                            && v.iter().zip(counts).all(|(r, n)| {
+                                r["samples"] == n
+                                    && r["median_ns"].as_u64().is_some_and(|m| {
+                                        r["max_ns"].as_u64().is_some_and(|x| x >= m)
+                                    })
                                     && r["max_ns"].as_u64().is_some_and(|n| n > 0)
                             })
                     }),
@@ -361,7 +401,55 @@ pub(super) fn inspect(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+fn source_band_controls() -> Result<()> {
+    for (rate, stop, alias) in [
+        (32000., 7560., 440.),
+        (34300., 8135., 440.),
+        (39999., 9559.75, 440.),
+        (48000., 7560., 440.),
+        (48000., 8110., 110.),
+        (192000., 7560., 440.),
+    ] {
+        for peak in [0.03, 0.35] {
+            for (outside, inside) in [(peak, 0.), (0., 0.003), (peak, 0.003)] {
+                let mut lane = actual::Lane::prepare(rate).unwrap();
+                let mut scored = 0;
+                for i in 0..(rate * 0.25) as usize {
+                    let t = TAU * i as f64 / rate;
+                    let f = lane.push(
+                        outside * (stop * t + 0.37).sin() + inside * (alias * t + 0.17).sin(),
+                    );
+                    if let Some(f) = f
+                        && i as f64 >= rate * 0.1
+                    {
+                        scored += 1;
+                        if inside == 0. {
+                            ensure(
+                                f.rejection == Some(actual::Rejection::UnsupportedBand)
+                                    && f.hz.is_none()
+                                    && f.quality == 0.
+                                    && !f.start
+                                    && !f.follow,
+                                "stop-band alias",
+                            )?;
+                        } else {
+                            ensure(
+                                f.start
+                                    && f.follow
+                                    && f.hz.is_some_and(|v| (v / alias).log2().abs() * 1200. < 12.),
+                                "paired in-band witness",
+                            )?;
+                        }
+                    }
+                }
+                ensure(scored >= 29, "tone scoring aperture")?;
+            }
+        }
+    }
+    Ok(())
+}
 fn probes() -> Result<Value> {
+    source_band_controls()?;
     let mut rows = Vec::new();
     for (a, b, expected) in [
         (196., 277.18, None),
