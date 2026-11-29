@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-11-29 · Close R9-1 and R9-3 and keep private production I1 unqualified
+
+Accept the chronological binary64 capture reference and prepared-lifetime serial ownership. Retain the independent full-window, bank and rectangular QR checks. Keep the existing one-sample deadline, sample schedules and downstream gates. The remaining scope is bounded pre-emission FIR staging with scheduler-correlated measurement of the remaining 192 kHz/B=1 overruns, deterministic miss-context grading at both timing boundaries, and passing sustained evidence on the resulting executable. Baseline injected S4a retains its authorization. [Review 9.1 decision](REVIEW_09_1_I1_PRODUCTION_REMEDIATION.md#decision-and-bounded-next-exit)
+
 ## 2026-11-29 · Submit the chronological capture contract and serial reset correction
 
 Use the bounded chronological binary64 operation order for exact capture-to-delivery comparison. Retain the independent full-window and rectangular QR checks for the underlying mathematics. Keep each lane’s source serial high-water mark through transport reset. Require shared distribution and miss-record grading at production publication and reinspection. Submit R9-1 and R9-3 for independent closure and retain the real-time hold on the measured 192 kHz/B=1 overruns. Request independent review of bounded pre-emission FIR work distribution before any change to the decision schedule. [Stage 09.1 decision request](STAGE_09_1_I1_PRODUCTION_REMEDIATION.md)

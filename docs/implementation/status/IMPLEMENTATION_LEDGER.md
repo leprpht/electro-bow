@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-29 · Review 9.1 closes capture and reset, retains the real-time hold
+
+Reviewed executable revision `f91b6c0` and handoff `192c23d`. The original runner reproduced the tick-2639 coefficient and tick-4383 product witnesses. The corrected runner passed all five exact chronological stereo fixtures and the per-lane serial reset sequence. The frozen qualification, prepared resource limits, live heap, denormal, compiled defect and shipping regressions passed. The fresh short timing probe retained 6,383 unresolved misses, and separate kernel trace evidence shows 24 one-sample callbacks whose running time exceeded the deadline after uncertainty. Shared timing inspection accepted a coherently rehashed stress miss with impossible event context. Both sustained timing children were deferred. R9-1 and R9-3 close. R9-2 and private isolated production qualification remain open. [Independent review](REVIEW_09_1_I1_PRODUCTION_REMEDIATION.md)
+
 ## 2026-11-29 · Stage 09.1 submits focused private I1 remediation
 
 At executable revision `f91b6c0`, all 185,000 joined lane samples meet the chronological binary64 capture and delivery checks. The pre-window DC reference retains the original 1.125e−15 FS wet-error bound and zero converted-word differences. The prepared lane preserves its accepted source serial through reset. Fourteen compiled defects and six timing evidence substitutions reached their behavioral rejection boundaries. The optimized FIR, lag and bank computations preserve the prepared payload and live heap counts. The complete frozen qualification passed. Both short B=17 probes met their percentile limits, but 3,865 one-sample misses remained unresolved in the submitted probe. A separate scheduler trace found 24 callbacks with traced running time above deadline. The real-time gate remains open. [Stage 09.1 handoff and receipts](STAGE_09_1_I1_PRODUCTION_REMEDIATION.md)
