@@ -275,7 +275,10 @@ impl Voice {
         if a < 1.18 * slow.max(keep) {
             self.armed = true;
         }
-        let pick = (previous < on && a >= on || self.armed && a > on && a > 1.65 * slow.max(keep))
+        // A quiet threshold crossing opens an idle lane. A sounding note requires
+        // a pick rise: fast-level ripple can cross the threshold during natural decay.
+        let opening = self.stroke.is_none() && previous < on && a >= on;
+        let pick = (opening || self.armed && a > on && a > 1.65 * slow.max(keep))
             && self
                 .last_pick
                 .is_none_or(|t| tick - t >= (0.055 * p.fs).round() as u64);

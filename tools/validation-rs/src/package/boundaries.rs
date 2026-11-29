@@ -67,7 +67,9 @@ pub fn run(dir: &Path) -> Result<Value> {
         let parity = max_difference(&wet, &abi(&lib, rate, &x, 2, c, true)?)?;
         let peak = wet.iter().map(|x| x.abs()).fold(0., f32::max);
         let dc = wet[rate..2 * rate]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|p| f64::from(p[0]))
             .sum::<f64>()
             / (rate / 2) as f64;
