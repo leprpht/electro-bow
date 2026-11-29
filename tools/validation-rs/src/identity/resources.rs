@@ -24,16 +24,16 @@ unsafe extern "C" {
     fn pthread_set_qos_class_self_np(class: u32, priority: i32) -> i32;
     fn pthread_cpu_number_np(out: *mut usize) -> i32;
 }
-fn record(i: usize, size: usize, ptr: *mut u8) {
+fn record(i: usize, size: usize, _ptr: *mut u8) {
     let _ = COUNTERS.try_with(|cell| {
         if let Some(mut v) = cell.get() {
             v[i] += 1;
             if i == 0 {
                 v[3] += size;
                 #[cfg(target_os = "macos")]
-                if !ptr.is_null() {
+                if !_ptr.is_null() {
                     // SAFETY: System has just returned a live allocation on Darwin.
-                    v[4] += unsafe { malloc_size(ptr) };
+                    v[4] += unsafe { malloc_size(_ptr) };
                 }
             }
             cell.set(Some(v));

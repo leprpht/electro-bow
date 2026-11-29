@@ -141,6 +141,7 @@ jobs:
           node-version: '22'
 
       - name: Install ccache
+        id: setup-ccache
         if: runner.os != 'Windows'
         shell: bash
         run: |
@@ -221,7 +222,7 @@ jobs:
         run: ctest --test-dir build --build-config Release --verbose -R '^ElectroBowEditorSmokeTests$' --repeat until-fail:5 --no-tests=error
 
       - name: Report compiler cache
-        if: always() && runner.os != 'Windows'
+        if: always() && steps.setup-ccache.outcome == 'success'
         run: ccache --show-stats
 
       - name: Upload test diagnostics
