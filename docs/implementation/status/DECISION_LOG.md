@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-11-29 · Submit the interval repair and controlled timing hold for Review 9.4
+
+Propose acceptance of exact shared stress endpoints and continued withholding of isolated I1 performance qualification. The untraced short gate failed its percentile and miss predicates. The traced gate retained running-time overruns and two ambiguities after scheduler correlation. Keep the selected production DSP at `8c9e34c`, the actual B≥16 policy and the original sustained and mixed-stress prerequisites. Independent review owns disposition. [Controlled qualification](STAGE_09_4_I1_CONTROLLED_QUALIFICATION.md)
+
 ## 2026-11-29 · Retain the private I1 qualification hold under the approved envelope
 
 Accept the direct FIR, localized lag change and functional and resource evidence. Withhold isolated production I1 qualification on the mandatory moving and collision timings. Require exact shared stress clock endpoints in inspection, a passing mandatory short gate and the existing sustained matrix, mixed stress and terminal parent exits. Retain the historical B=1 failures and the diagnostic scope of actual B=1…15. Baseline injected S4a keeps its authorization. Final A2 and downstream integration and release retain their gates. [Review 9.3 decision](REVIEW_09_3_I1_FINAL_QUALIFICATION.md)

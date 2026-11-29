@@ -1,5 +1,9 @@
 # Implementation ledger
 
+## 2026-11-29 · Stage 09.4 controlled I1 measurements
+
+The public stress inspector rejected the rehashed disjoint B=64 clock pair and accepted the original mixed receipt. Both 21-row probes retained every diagnostic and mandatory miss. The untraced 192 kHz/B=17 moving p99.9 was 72.875 µs against 44.271 µs. Same-session scheduler correlation of the traced probe's nine thread-clock ambiguities established three sufficient non-running contributions and four running-time overruns. Two callbacks remain unresolved. Both long exits remain gated pending independent Review 9.4. [Controlled qualification](STAGE_09_4_I1_CONTROLLED_QUALIFICATION.md)
+
 ## 2026-11-29 · Review 9.3 withholds isolated production I1 qualification
 
 The independent replay of the selected Release runner reproduced all 185,000 exact lane samples. Under the owner-approved actual B≥16 envelope, it recorded four unresolved mandatory misses across 176.4 and 192 kHz/B=17 moving and 192 kHz/B=16 collision. The submission also exceeded the 192 kHz/B=17 p99.9 limit. Both long children remain deferred. A rehashed synthetic stress receipt with disjoint absolute intervals passed inspection. R9-2 performance remains open. R9-1, R9-3 and timing-event context remain closed. [Independent Review 9.3](REVIEW_09_3_I1_FINAL_QUALIFICATION.md)
