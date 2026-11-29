@@ -124,6 +124,13 @@ fn timing_suite(suite: &str) -> bool {
         "i1-production-probe" | "i1-production-timing" | "i1-production-stress"
     )
 }
+fn preserve_failed_measurements(suite: &str) -> bool {
+    timing_suite(suite)
+        || matches!(
+            suite,
+            "integrated-performance" | "integrated-stress" | "integrated-engine"
+        )
+}
 pub fn inspect(dir: &Path, suite: &str) -> Result<Value> {
     let lock = fs::OpenOptions::new()
         .read(true)
@@ -157,7 +164,9 @@ pub fn inspect(dir: &Path, suite: &str) -> Result<Value> {
         evidence::atomic(&run.join("receipt.json"), &value)?;
         evidence::atomic(&current, &value)?;
     } else if r.status == Status::Passed
-        || (r.status == Status::Failed && timing_suite(suite) && r.artifacts.is_some())
+        || (r.status == Status::Failed
+            && preserve_failed_measurements(suite)
+            && r.artifacts.is_some())
     {
         ensure(
             (r.error.is_none() == (r.status == Status::Passed))
@@ -313,7 +322,7 @@ pub fn run(suite: &str, root: &Path, body: impl FnOnce(&Path) -> Result<Value>) 
         body(&path)
     })().and_then(|v| {
         let grade = crate::identity::production::validate(suite,&v,&path);
-        if timing_suite(suite) {
+        if preserve_failed_measurements(suite) {
             evidence::atomic(&path.join("evidence.json"), &json!({"suite":suite,"run_id":id,"results":v}))?;
             receipt.artifacts = Some(files(&path)?);
             return grade;

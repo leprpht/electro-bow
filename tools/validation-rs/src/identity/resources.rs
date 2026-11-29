@@ -281,7 +281,7 @@ fn cpu() -> Option<usize> {
 }
 
 mod collisions;
-mod distribution;
+pub(crate) mod distribution;
 pub(super) mod matrix;
 pub(super) mod timing_controls;
 #[cfg(target_os = "macos")]

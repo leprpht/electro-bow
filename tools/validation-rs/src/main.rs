@@ -4,6 +4,7 @@ mod electrical;
 mod evidence;
 mod guide;
 mod identity;
+mod integrated;
 mod mutations;
 mod numerics;
 mod observation;
@@ -40,6 +41,9 @@ const SUITES: &[&str] = &[
     "contact",
     "pitch",
     "pitch-final",
+    "integrated-engine",
+    "integrated-performance",
+    "integrated-stress",
     "pitch-compare",
     "ring",
     "guide",
@@ -216,6 +220,10 @@ fn execute(suite: &str, dir: &Path, reference: &Path) -> Result<Value> {
         ),
         "o1-replay" => observation::run(dir),
         "contact" => contact::run(dir, None),
+        "integrated-performance" | "integrated-stress" => {
+            integrated::timing::run(dir, suite == "integrated-stress")
+        }
+        "integrated-engine" => integrated::run(dir),
         "pitch-final" => pitch::final_a2::run(dir),
         "pitch" => pitch::run(dir),
         "pitch-compare" => pitch::differential(dir, reference),

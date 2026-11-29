@@ -6,6 +6,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "measure.h"
+
 namespace {
 void require(bool ok, const char* reason) {
     if (!ok)
@@ -13,7 +15,7 @@ void require(bool ok, const char* reason) {
 }
 
 int render(int argc, char** argv) {
-    require(argc == 11 || argc == 13,
+    require(argc == 11 || argc == 13 || argc == 14,
             "bundle rate channels block and six parameter values required");
     const auto bundle = juce::File::getCurrentWorkingDirectory().getChildFile(argv[1]);
     const auto rate = std::stod(argv[2]);
@@ -55,6 +57,13 @@ int render(int argc, char** argv) {
     plugin->setRateAndBufferSizeDetails(rate, block);
     plugin->prepareToPlay(rate, block);
     require(plugin->getLatencySamples() == 0, "packaged latency");
+    if (argc == 14 && std::string(argv[11]) == "measure") {
+        require(channels == 2 && std::stoi(argv[12]) > 0, "stereo measurement duration");
+        require(plugin->getTailLengthSeconds() == 1.25, "packaged synthesis tail");
+        measure(*plugin, rate, block, std::stoi(argv[12]), std::string(argv[13]) == "mixed");
+        plugin->releaseResources();
+        return 0;
+    }
     std::vector<float> data(static_cast<std::size_t>(channels * block));
     juce::AudioBuffer<float> buffer(channels, block);
     juce::MidiBuffer midi;

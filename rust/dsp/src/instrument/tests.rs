@@ -44,8 +44,8 @@ fn power(signal: &[f32]) -> f64 {
 }
 
 #[test]
-fn every_dial_reaches_the_chord_and_details_follow_character() {
-    let rate = 48_000.;
+fn fallback_dials_reach_the_chord_and_details_follow_character() {
+    let rate = 22_050.;
     let input: Vec<_> = (0..48_000).map(|i| chord(i, rate)).collect();
     let mut engine = Instrument::new(rate, 257, 1).unwrap();
     let mut render = |s| {
@@ -180,15 +180,22 @@ fn full_body_is_causal_channel_isolated_and_decays_within_reported_tail() {
             },
         );
         assert!(left[0] > 0.05);
-        assert!(power(&left[1..]) > 1e-5);
+        if rate < 32000. {
+            assert!(power(&left[1..]) > 1e-5);
+        } else {
+            assert!(
+                left[1..].iter().all(|x| x.abs() < 2e-7),
+                "isolated click must remain direct"
+            );
+        }
         assert!(left[frames * 9 / 10..].iter().all(|x| x.abs() < 1e-8));
         assert!(right.iter().all(|&x| x == 0.));
     }
 }
 
 #[test]
-fn overlapping_notes_add_linearly_with_the_saturator_and_swell_at_zero() {
-    let mut engine = Instrument::new(48000., 127, 1).unwrap();
+fn fallback_notes_add_linearly_with_the_saturator_and_swell_at_zero() {
+    let mut engine = Instrument::new(22050., 127, 1).unwrap();
     let a: Vec<_> = (0..16384)
         .map(|i| 0.12 * (i as f32 * 0.014).sin())
         .collect();

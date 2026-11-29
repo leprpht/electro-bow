@@ -7,7 +7,7 @@ fn samples_at_quarters(z: &[f64]) -> Vec<[f64; 4]> {
     for (i, v) in out.iter_mut().enumerate() {
         v[0] = z[i];
     }
-    for phase in 1..4 {
+    for phase in [1, 2, 3] {
         let kernel: Vec<_> = (-7..=8)
             .map(|k| {
                 let x = f64::from(k) - phase as f64 / 4.;

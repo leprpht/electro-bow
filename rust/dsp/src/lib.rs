@@ -82,6 +82,7 @@ mod signal_path_tests;
 #[doc(hidden)]
 pub mod i1_replay {
     pub use crate::instrument::i1::*;
+    pub use crate::instrument::integrated_replay;
     pub mod pitch {
         pub use crate::instrument::a2::{Frame, Lane, Rejection};
     }

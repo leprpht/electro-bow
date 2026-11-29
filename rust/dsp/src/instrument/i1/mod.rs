@@ -252,12 +252,6 @@ impl Lane {
         let character = host.character;
         let direct = host.direct[j];
         self.fault = None;
-        self.capture.condition(
-            p,
-            clock.tick - clock.origin,
-            host.pre_swell[j],
-            host.pre_swell_pairs[j],
-        );
         if self.fade == 0 {
             let before = self.capture.live;
             self.capture.update(p, clock, f);
@@ -321,16 +315,67 @@ impl Stereo {
             o2: O2Coefficients::prepare(fs).ok()?,
         })
     }
+    pub(super) fn reset_clock(&mut self) -> Result<(), i32> {
+        self.clock.generation = self.clock.generation.checked_add(1).ok_or(23)?;
+        self.clock.origin = self.clock.tick;
+        for lane in &mut self.lanes {
+            lane.reset(&self.prepared);
+        }
+        Ok(())
+    }
+    pub(super) fn live_tick(
+        &mut self,
+        voices: &mut [super::voice::Voice; 2],
+        selector: &super::a2::Selector,
+        host: &mut Host,
+        channels: usize,
+        controls: super::InstrumentControls,
+    ) -> Result<[f32; 2], i32> {
+        let next = self.clock.tick.checked_add(1).ok_or(23)?;
+        let age = self.clock.tick - self.clock.origin;
+        let mut samples = [0.; 2];
+        for (j, voice) in voices.iter_mut().enumerate().take(channels) {
+            let lane = &mut self.lanes[j];
+            lane.capture.condition(
+                &self.prepared,
+                age,
+                host.pre_swell[j],
+                host.pre_swell_pairs[j],
+            );
+            if lane.fade == 0 {
+                let frame = (age + 1)
+                    .is_multiple_of(self.prepared.a2_hop as u64)
+                    .then(|| selector.frame(&self.prepared, self.clock, &lane.capture));
+                host.lanes[j] = voice.tick(
+                    &self.prepared,
+                    self.clock,
+                    &lane.capture,
+                    frame,
+                    host.pre_swell[j],
+                    controls,
+                );
+            }
+            let output = lane.tick(&self.prepared, &self.o2, self.clock, host, j)?;
+            samples[j] = output.sample;
+            if lane.fault.is_some() {
+                voice.reset();
+            }
+        }
+        self.clock.tick = next;
+        Ok(samples)
+    }
     pub fn tick(&mut self, host: &Host) -> Result<[Output; 2], i32> {
         let next = self.clock.tick.checked_add(1).ok_or(23)?;
         if host.reset {
-            self.clock.generation = self.clock.generation.checked_add(1).ok_or(23)?;
-            self.clock.origin = self.clock.tick;
-            for lane in &mut self.lanes {
-                lane.reset(&self.prepared);
-            }
+            self.reset_clock()?;
         }
         let pair = std::array::from_fn(|j| {
+            self.lanes[j].capture.condition(
+                &self.prepared,
+                self.clock.tick - self.clock.origin,
+                host.pre_swell[j],
+                host.pre_swell_pairs[j],
+            );
             self.lanes[j].tick(&self.prepared, &self.o2, self.clock, host, j)
         });
         self.clock.tick = next;

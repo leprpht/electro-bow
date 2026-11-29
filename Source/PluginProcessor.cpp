@@ -45,7 +45,7 @@ ElectroBowAudioProcessor::ElectroBowAudioProcessor()
 void ElectroBowAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     const int channels = getTotalNumInputChannels();
     if (!std::isfinite(sampleRate) || sampleRate <= 0.0 || sampleRate > maxHostRate ||
-        channels < 1 || channels > maxChannels) {
+        (!std::isfinite(1200.0 / sampleRate)) || channels < 1 || channels > maxChannels) {
         releaseResources();
         return;
     }
@@ -196,6 +196,10 @@ double ElectroBowAudioProcessor::getTailLengthSeconds() const {
     // fixed number of frames. Preserve the 4 kHz decay allowance in frames.
     const double rate = getSampleRate();
     if (!std::isfinite(rate) || rate > maxHostRate)
+        return 0.0;
+    if (rate >= 32000.0 && rate <= 192000.0)
+        return 1.25;
+    if (rate > 0.0 && !std::isfinite(1200.0 / rate))
         return 0.0;
     return rate > 0.0 ? std::max(tailSeconds, 1200.0 / rate) : tailSeconds;
 }
