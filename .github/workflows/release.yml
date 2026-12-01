@@ -19,7 +19,7 @@ jobs:
   build:
     name: Build (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: ${{ matrix.name == 'linux' && 65 || 45 }}
     strategy:
       fail-fast: false
       matrix:
@@ -60,7 +60,7 @@ jobs:
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           # Azure's Ubuntu mirror has delivered packages at ~57 KB/s in CI.
           # Replace it in both mirror-list and direct-source runner layouts.
@@ -72,8 +72,8 @@ jobs:
           # Bound stalled mirror connections and retry transient download errors.
           apt_options=(
             -o Acquire::Retries=3
-            -o Acquire::http::Timeout=30
-            -o Acquire::https::Timeout=30
+            -o Acquire::http::Timeout=15
+            -o Acquire::https::Timeout=15
             -o APT::Update::Error-Mode=any
           )
           sudo apt-get "${apt_options[@]}" update
@@ -124,6 +124,7 @@ jobs:
           node-version: '22'
 
       - name: Install ccache
+        id: setup-ccache
         if: runner.os != 'Windows'
         shell: bash
         run: |
@@ -171,7 +172,7 @@ jobs:
         run: ctest --test-dir build --build-config Release --verbose --timeout 180 --no-tests=error
 
       - name: Report compiler cache
-        if: always() && runner.os != 'Windows'
+        if: always() && steps.setup-ccache.outcome == 'success'
         run: ccache --show-stats
 
       - name: Upload test diagnostics

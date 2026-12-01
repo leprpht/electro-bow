@@ -22,7 +22,7 @@ jobs:
   build-and-test:
     name: Build and test (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 90 || 45 }}
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 90 || matrix.name == 'linux' && 65 || 45 }}
     strategy:
       fail-fast: false
       matrix:
@@ -77,7 +77,7 @@ jobs:
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           # Azure's Ubuntu mirror has delivered packages at ~57 KB/s in CI.
           # Replace it in both mirror-list and direct-source runner layouts.
@@ -89,8 +89,8 @@ jobs:
           # Bound stalled mirror connections and retry transient download errors.
           apt_options=(
             -o Acquire::Retries=3
-            -o Acquire::http::Timeout=30
-            -o Acquire::https::Timeout=30
+            -o Acquire::http::Timeout=15
+            -o Acquire::https::Timeout=15
             -o APT::Update::Error-Mode=any
           )
           sudo apt-get "${apt_options[@]}" update
