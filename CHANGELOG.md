@@ -5,8 +5,7 @@ All notable changes to ElectroBow are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 1.7.2 — Continuous Bow
-
+## [1.7.2] — Continuous Bow
 - Fresh picking energy can produce another swell during an uninterrupted phrase. The four frequency regions respond locally, with bounded depth during fast playing.
 - Established crests keep the entrance swell open across beating. Local sustain makeup withdraws during re-articulation, and low-band rounding takes its drive from the shaped guitar before makeup.
 - Added packaged comparisons with 1.7.1, per-stroke measurements, continuous-phrase C entry-point regressions and matched guitar listening files. [Release readiness and listening guide](docs/implementation/status/ELECTROBOW_1_7_2_RELEASE_READINESS.md)
