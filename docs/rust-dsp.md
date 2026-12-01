@@ -1,5 +1,7 @@
 # Rust DSP integration
 
+This document records the original Rust filter-bank migration. For the shipping signal path and six controls, see the [ElectroBow Direct implementation report](implementation/status/ELECTROBOW_1_7_1_RELEASE_READINESS.md).
+
 The filter bank is migrated on `feature/filter-bank` (2026-11-19). JUCE continues
 to host the plugin in C++; filtering, double-precision channel histories, and the
 four float band buffers now live in the dependency-free `electrobow-dsp` crate.

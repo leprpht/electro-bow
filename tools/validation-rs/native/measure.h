@@ -30,10 +30,11 @@ static void measure(juce::AudioPluginInstance& plugin, double rate, int block, i
     std::array<float, 4096> input{};
     while (auto n = std::fread(input.data(), sizeof(float), input.size(), stdin))
         source.insert(source.end(), input.begin(), input.begin() + n);
-    if (source.empty() || source.size() % 2 || std::ferror(stdin))
-        throw std::runtime_error("invalid stereo workload");
+    const int channels = plugin.getTotalNumInputChannels();
+    if (source.empty() || source.size() % channels || std::ferror(stdin))
+        throw std::runtime_error("invalid interleaved workload");
     const int partitions[] = {64, 127, 17, 1, 8193};
-    juce::AudioBuffer<float> buffer(2, mixed ? 8193 : block);
+    juce::AudioBuffer<float> buffer(channels, mixed ? 8193 : block);
     juce::MidiBuffer midi;
     uint64_t frames = 0, index = 0, cursor = 0, resets = 0;
     auto record = [](std::array<uint64_t, 6> words) {
@@ -45,10 +46,10 @@ static void measure(juce::AudioPluginInstance& plugin, double rate, int block, i
         record({0, 0, end - t, ce - c, 0, 0});
     }
     for (int i = 0; i < std::ceil(rate / block); ++i) {
-        juce::AudioBuffer<float> warm(buffer.getArrayOfWritePointers(), 2, block);
+        juce::AudioBuffer<float> warm(buffer.getArrayOfWritePointers(), channels, block);
         for (int j = 0; j < block; ++j) {
-            warm.setSample(0, j, source[cursor++]);
-            warm.setSample(1, j, source[cursor++]);
+            for (int ch = 0; ch < channels; ++ch)
+                warm.setSample(ch, j, source[cursor++]);
             if (cursor == source.size())
                 cursor = 0;
         }
@@ -63,17 +64,17 @@ static void measure(juce::AudioPluginInstance& plugin, double rate, int block, i
             ++resets;
         }
         for (int i = 0; i < n; ++i) {
-            buffer.setSample(0, i, source[cursor++]);
-            buffer.setSample(1, i, source[cursor++]);
+            for (int ch = 0; ch < channels; ++ch)
+                buffer.setSample(ch, i, source[cursor++]);
             if (cursor == source.size())
                 cursor = 0;
         }
-        juce::AudioBuffer<float> view(buffer.getArrayOfWritePointers(), 2, n);
+        juce::AudioBuffer<float> view(buffer.getArrayOfWritePointers(), channels, n);
         auto c = cpu(), t = ns();
         plugin.processBlock(view, midi);
         auto end = ns(), ce = cpu();
         float peak = 0.f;
-        for (int ch = 0; ch < 2; ++ch)
+        for (int ch = 0; ch < channels; ++ch)
             for (int i = 0; i < n; ++i) {
                 const float x = buffer.getSample(ch, i);
                 if (!std::isfinite(x))

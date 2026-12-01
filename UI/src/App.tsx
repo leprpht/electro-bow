@@ -14,13 +14,13 @@ const dials: FaceplateDial[] = [
   {
     id: "attackMs",
     label: "Attack",
-    description: "Set the time for a picked note to swell.",
+    description: "Set how gradually each frequency band swells after a pick.",
     position: { x: 235, y: 323, diameter: 156 },
   },
   {
     id: "bowCharacter",
     label: "Bow Character",
-    description: "Blend the swollen input with the resonant body.",
+    description: "Blend in longer sustain and bow coloration.",
     position: { x: 649, y: 324, diameter: 156 },
   },
   {
@@ -32,19 +32,19 @@ const dials: FaceplateDial[] = [
   {
     id: "noise",
     label: "Noise",
-    description: "Scatter some string energy into the upper resonances.",
+    description: "Bring out string detail and bow-hair texture.",
     position: { x: 424, y: 582, diameter: 144 },
   },
   {
     id: "saturation",
     label: "Saturation",
-    description: "Round the midrange signal driving the resonances.",
+    description: "Round the low and low-mid string vibrations.",
     position: { x: 652, y: 582, diameter: 144 },
   },
   {
     id: "spectralMovement",
     label: "Spectral Movement",
-    description: "Move between the two sets of resonances.",
+    description: "Set how strongly the tone responds to changes in string brightness.",
     position: { x: 880, y: 582, diameter: 144 },
   },
 ];

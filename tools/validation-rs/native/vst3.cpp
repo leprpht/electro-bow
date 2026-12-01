@@ -23,7 +23,8 @@ int render(int argc, char** argv) {
     const auto block = std::stoi(argv[4]);
     require((channels == 1 || channels == 2) && block > 0 && rate > 0, "invalid render format");
     // VST3 requires maxSamplesPerBlock to cover every submitted process call.
-    const bool mixed = argc == 14 && std::string(argv[13]) == "mixed";
+    const bool mixed =
+        argc == 14 && (std::string(argv[13]) == "mixed" || std::string(argv[13]) == "direct-mixed");
     const int preparedBlock = mixed ? std::max(8193, block) : block;
     juce::VST3PluginFormatHeadless format;
     juce::OwnedArray<juce::PluginDescription> types;
@@ -61,9 +62,18 @@ int render(int argc, char** argv) {
     plugin->prepareToPlay(rate, preparedBlock);
     require(plugin->getLatencySamples() == 0, "packaged latency");
     if (argc == 14 && std::string(argv[11]) == "measure") {
-        require(channels == 2 && std::stoi(argv[12]) > 0, "stereo measurement duration");
-        require(plugin->getTailLengthSeconds() == 1.25, "packaged synthesis tail");
-        measure(*plugin, rate, block, std::stoi(argv[12]), std::string(argv[13]) == "mixed");
+        const bool direct =
+            std::string(argv[13]) == "direct" || std::string(argv[13]) == "direct-mixed";
+        require(std::stoi(argv[12]) > 0, "measurement duration");
+        if (direct)
+            require(std::abs(plugin->getTailLengthSeconds() - std::max(0.30, 1200.0 / rate)) <
+                        1.0 / rate,
+                    "direct tail");
+        else {
+            require(channels == 2, "historical measurement is stereo");
+            require(plugin->getTailLengthSeconds() == 1.25, "packaged synthesis tail");
+        }
+        measure(*plugin, rate, block, std::stoi(argv[12]), mixed);
         plugin->releaseResources();
         return 0;
     }

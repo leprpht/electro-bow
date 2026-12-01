@@ -1,6 +1,10 @@
 # Target architecture for the live bowed-guitar effect
 
-## Implemented 1.7.0 graph
+## Current 1.7.1 graph
+
+JUCE passes both channels to `eb_instrument_process`. Each channel's complete waveform drives its four envelopes, sustain gains, nonlinear coloration and short resonances. The input supplies all pitched energy. Both layouts use this graph at every prepared rate. The archived design below describes the historical renderer compiled for tests and replay. [Direct signal path, tuning and measured limits](../implementation/status/ELECTROBOW_1_7_1_RELEASE_READINESS.md)
+
+## Historical 1.7.0 graph
 
 The supported-rate processor now runs A1 and A2, a live A3 controller and a separate bow contact and guide per channel. A first upward level crossing can open an idle lane. An already sounding note requires the documented pick rise for a repick, so a decaying fast-level ripple preserves the held voice. A2 shares its conditioned and decimated sample history with I1. Each host sample advances the controller and the physical tick once. Stereo combines at final protection. An unconfirmed source retains direct output. Launch, hold, replacement, receipt expiry and release occur on the Rust sample clock. The previous body remains available on preparable rates outside 32–192 kHz. [Routing and measured behavior](../implementation/status/STAGE_11_12_INTEGRATED_ENGINE.md) · [Release gates](../implementation/status/ELECTROBOW_1_7_0_RELEASE_READINESS.md)
 

@@ -5,6 +5,15 @@ All notable changes to ElectroBow are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.1] - 2026-12-01
+
+### Changed
+
+- ElectroBow Direct processes the guitar waveform at every supported sample rate. Full Bow Character carries chords, overlapping strings, bends and vibrato through a four-band swell and adaptive sustain.
+- Noise draws on the guitar's upper frequencies and adds string-driven friction texture. Saturation rounds the lower bands. Spectral Movement follows the brightness of the playing.
+- The six automation IDs, control ranges, factory settings and v1–v5 session readers are preserved. Recalled projects have the new sound. The plugin reports zero latency and a shorter tail at conventional rates.
+- The 1.7.0 physical instrument remains available in the offline replay harness. [Engineering and audition report](docs/implementation/status/ELECTROBOW_1_7_1_RELEASE_READINESS.md)
+
 ## [1.7.0] - 2026-11-29
 
 ### Changed

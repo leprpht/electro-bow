@@ -1,5 +1,7 @@
 # Continuous attack processing
 
+This document records the attack-shaping prototype. For the shipping signal path and six controls, see the [ElectroBow Direct implementation report](implementation/status/ELECTROBOW_1_7_1_RELEASE_READINESS.md).
+
 Implemented on `feature/attack-shaping`. DSP lives in `rust/dsp/src/attack/mod.rs`;
 JUCE invokes it between filter-bank split and recombination. The existing Attack
 slider is active and displays 0–100% smoothing. Saved `attackMs` values retain

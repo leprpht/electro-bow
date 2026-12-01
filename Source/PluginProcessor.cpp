@@ -197,8 +197,6 @@ double ElectroBowAudioProcessor::getTailLengthSeconds() const {
     const double rate = getSampleRate();
     if (!std::isfinite(rate) || rate > maxHostRate)
         return 0.0;
-    if (rate >= 32000.0 && rate <= 192000.0)
-        return 1.25;
     if (rate > 0.0 && !std::isfinite(1200.0 / rate))
         return 0.0;
     return rate > 0.0 ? std::max(tailSeconds, 1200.0 / rate) : tailSeconds;
