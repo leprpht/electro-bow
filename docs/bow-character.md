@@ -1,5 +1,7 @@
 # Bow Character
 
+This document records the earlier filter-bank character stage. For the shipping signal path and six controls, see the [ElectroBow Direct implementation report](implementation/status/ELECTROBOW_1_7_1_RELEASE_READINESS.md).
+
 Branch: `feature/bow-character`. The production algorithm is safe Rust in
 `rust/dsp/src/character/mod.rs`, called after Attack and before band recombination.
 The signal chain is original mono/stereo guitar → complementary filter bank →

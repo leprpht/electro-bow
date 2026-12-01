@@ -1,5 +1,7 @@
 # ElectroBow integrated effect
 
+This document records the two-control effect. For the shipping signal path and six controls, see the [ElectroBow Direct implementation report](implementation/status/ELECTROBOW_1_7_1_RELEASE_READINESS.md).
+
 Branch: `feature/effect-refinement`. This report supersedes earlier stage reports
 where behavior or measurements differ. The JUCE VST3 interface, two visible
 controls, plugin identifier, and version-1/version-2 session compatibility remain.

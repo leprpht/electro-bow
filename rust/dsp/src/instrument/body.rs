@@ -5,34 +5,7 @@ const CENTERS: [[f64; 2]; 4] = [[102., 193.], [315., 650.], [1060., 1780.], [282
 const QUALITY: [f64; 4] = [1.6, 2.6, 4.5, 5.5];
 const PICKUP_GAIN: [f64; 4] = [1.60, 2.0, 2.25, 1.75];
 
-struct Mode {
-    numerator: f64,
-    feedback: [f64; 2],
-    history: [[f64; 2]; 2],
-}
-
-impl Mode {
-    fn new(normalized_hz: f64, q: f64) -> Self {
-        let (sin, cos) = (std::f64::consts::TAU * normalized_hz).sin_cos();
-        let alpha = sin / (2.0 * q);
-        let norm = 1.0 / (1.0 + alpha);
-        Self {
-            numerator: alpha * norm,
-            feedback: [2.0 * cos * norm, (alpha - 1.0) * norm],
-            history: [[0.0; 2]; 2],
-        }
-    }
-
-    // Transposed direct form II, zeros at DC and Nyquist, unity gain at center.
-    fn tick(&mut self, ch: usize, x: f64) -> f64 {
-        let s = &mut self.history[ch];
-        let drive = self.numerator * x;
-        let y = drive + s[0];
-        s[0] = s[1] + self.feedback[0] * y;
-        s[1] = self.feedback[1] * y - drive;
-        y
-    }
-}
+use crate::mode::Mode;
 
 pub(super) struct Body {
     modes: [[Mode; 2]; 4],
@@ -62,7 +35,7 @@ impl Body {
         self.seed = 1;
         self.noise_filters = [0.; 2];
         for mode in self.modes.iter_mut().flatten() {
-            mode.history = [[0.; 2]; 2];
+            mode.reset();
         }
     }
 

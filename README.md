@@ -1,6 +1,6 @@
 # ElectroBow
 
-ElectroBow is a mono/stereo VST3 guitar effect. Play a single note to drive a modeled bowed string, then bend, slide or add vibrato to change its pitch. Each input channel has its own string. The Attack-shaped guitar stays audible while the engine acquires a note. The 1.7.0 local build and its listening examples are documented in the [release-readiness assessment](docs/implementation/status/ELECTROBOW_1_7_0_RELEASE_READINESS.md).
+ElectroBow is a source-driven, polyphonic bowed guitar effect for mono and stereo VST3 tracks. Play into it with an ordinary guitar pickup. Attack softens the pick, and Bow Character extends the decay and brings out bow-like texture in the vibrating strings. Chords, slides, bends and vibrato pass through one continuous audio path with zero added fixed latency. The factory setting uses a 50 ms swell and half Bow Character. [1.7.1 listening examples and engineering measurements](docs/implementation/status/ELECTROBOW_1_7_1_RELEASE_READINESS.md)
 
 ## Requirements
 
@@ -164,7 +164,8 @@ Visual Studio is only used as the compiler/generator on Windows; no solution fil
 - `Source/PluginEditor.*` hosts JUCE's WebView and serves the embedded frontend assets.
 - `UI/` contains the TypeScript/React/Tailwind frontend. Its production bundle is generated in
   `UI/dist/` and embedded into the VST3 during the CMake build.
-- `rust/dsp/src/instrument/` owns the modal body, excitation and six-control audio path.
+- `rust/dsp/src/instrument/` owns the six-control stream and isolates the archived physical engine.
+- `rust/dsp/src/effect/` implements the per-band articulation, sustain and coloration in ElectroBow Direct.
 - `Source/FilterBank.h` adapts the legacy filter-bank API for its reference tests.
 - `cmake/RustDsp.cmake` integrates Cargo, native linking, and universal builds.
 - `Source/PitchDetector.h` contains the retained aubio-based pitch detector.
@@ -182,12 +183,12 @@ The six faceplate dials support host automation. New instances open with all poi
 
 | Dial | Audio response |
 | --- | --- |
-| Attack | Shapes the direct pick and the rise of the bowed sound. The range is 0–500 ms and the default is 50 ms. |
-| Bow Character | Blends from the shaped guitar to the modeled pickup as the bowed note acquires and sustains. |
+| Attack | Sets the rise time across four independently shaped frequency bands. The range is 0–500 ms and the default is 50 ms. |
+| Bow Character | Blends the shaped guitar with its sustained, colored waveform. Full depth still processes every string in the input. |
 | Out | Trims the result before stereo-linked peak protection. Full left mutes, noon is unity, and full right adds 6.02 dB. |
-| Noise | Adds a bounded amount of the string’s high-frequency pickup detail. |
-| Saturation | Adjusts modeled bow pressure along with input dynamics and brightness. |
-| Spectral Movement | Adjusts how quickly the timbre follows changes in the source harmonics while pitch support is available. |
+| Noise | Adds upper-string detail and a quiet, filtered friction texture driven by the strings. |
+| Saturation | Rounds low and low-mid waveform peaks for harmonic color. |
+| Spectral Movement | Sets how strongly the tonal balance and short resonances follow changes in string brightness. |
 
 Drag vertically to turn a dial, hold Shift for finer changes, or use the arrow,
 Home, and End keys. Hover or focus a dial to read its value in milliseconds,
@@ -197,7 +198,7 @@ The six faceplate dials keep their VST3 parameter IDs. The plugin reads v1–v5
 sessions and restores the surviving dial values into the redesigned instrument.
 Sessions predating the texture dials start with the three depths at zero and Out
 at unity. The five former host-only parameters, including Sustain, are retired.
-Older sessions therefore sound different. Host bypass crossfades over 5 ms.
+The 1.7.1 engine changes the sound of existing projects, including 1.7.0 sessions. Host bypass crossfades over 5 ms.
 
 The reference photograph is bundled with the editor for offline use. Each live
 dial rotates the corresponding face from the artwork. Dial positions and

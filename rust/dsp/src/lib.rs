@@ -5,10 +5,12 @@
 
 mod attack;
 mod character;
+mod effect;
 mod expression;
 mod ffi;
 pub mod filter_bank;
 mod instrument;
+mod mode;
 mod output;
 mod resonance;
 mod texture;

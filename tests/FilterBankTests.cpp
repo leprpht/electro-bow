@@ -326,8 +326,7 @@ void testProcessor() {
             processor.setRateAndBufferSizeDetails(rate, 64);
             processor.prepareToPlay(rate, 64);
             require(processor.getLatencySamples() == 0 &&
-                        processor.getTailLengthSeconds() ==
-                            (rate >= 32000.0 ? 1.25 : std::max(0.30, 1200.0 / rate)),
+                        processor.getTailLengthSeconds() == std::max(0.30, 1200.0 / rate),
                     "zero latency and finite body decay allowance");
             for (int size : {0, 1, 17, 64, 127, 512, 4097}) {
                 const auto original = makeSignal(size);
@@ -381,6 +380,8 @@ void testReportedTailContainsRingingBody() {
     ElectroBowAudioProcessor processor;
     processor.setUiParameter("attackMs", 0);
     processor.setUiParameter("bowCharacter", 1);
+    processor.setUiParameter("noise", 0);
+    processor.setUiParameter("spectralMovement", 1);
     juce::MidiBuffer midi;
     for (int rate : {1000, 2000, 4000, 48000}) {
         processor.setRateAndBufferSizeDetails(rate, 31);
@@ -389,9 +390,10 @@ void testReportedTailContainsRingingBody() {
         juce::AudioBuffer<float> buffer(2, rate + tail + 256);
         buffer.clear();
         // Ring the slowest mode for one second, then stop the excitation.
-        const double hz = 102.0 * std::min(1.0, 0.45 * rate / 4100.0);
+        const double hz = 440.0 * std::min(1.0, 0.4 * rate / 1450.0);
         for (int i = 0; i < rate; ++i)
-            buffer.setSample(0, i, static_cast<float>(0.5 * std::sin(2 * pi * hz * i / rate)));
+            buffer.setSample(0, i,
+                             static_cast<float>(0.5 * std::sin(2 * pi * hz * (i - rate) / rate)));
         processor.processBlock(buffer, midi);
         require(buffer.getMagnitude(0, rate, 32) > 0.01f, "body rings after the input stops");
         require(buffer.getMagnitude(0, rate + tail, 256) < 1e-8f,

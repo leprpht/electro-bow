@@ -1,5 +1,7 @@
 # ElectroBow timbral instrument
 
+This document records the 1.6 modal instrument. For the shipping signal path and six controls, see the [ElectroBow Direct implementation report](implementation/status/ELECTROBOW_1_7_1_RELEASE_READINESS.md).
+
 ## Phase 1 — audit of v1.5.4 (7971ab1)
 
 The JUCE callback snapshots eleven host parameters once per block, chunks oversized buffers and calls the Rust panel entry point. The TypeScript editor shows six. Attack sets a linked two-region swell. Bow Character shifts the band gains, waveshapes the low mids and multiplies the three texture depths. Noise amplitude-modulates filtered noise with the low bands. Saturation adds another low-mid soft knee. Spectral Movement sweeps a triangle-wave tilt. Out trims the result before the 0.98 linked sample-peak protector.
