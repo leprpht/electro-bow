@@ -1,8 +1,8 @@
 # Target architecture for the live bowed-guitar effect
 
-## Current 1.7.1 graph
+## Current 1.7.2 graph
 
-JUCE passes both channels to `eb_instrument_process`. Each channel's complete waveform drives its four envelopes, sustain gains, nonlinear coloration and short resonances. The input supplies all pitched energy. Both layouts use this graph at every prepared rate. The archived design below describes the historical renderer compiled for tests and replay. [Direct signal path, tuning and measured limits](../implementation/status/ELECTROBOW_1_7_1_RELEASE_READINESS.md)
+JUCE passes both channels to `eb_instrument_process`. Each channel retains four complementary audio bands. Every millisecond, recent band crests and their share of the total provide evidence for local attenuation. Each band combines this smoothed attenuation with the original entrance swell, then applies decay makeup and coloration. The dry side of the Character blend receives the same articulation. The input supplies all pitched energy. Both layouts use this graph at every prepared rate. The archived design below describes the historical renderer compiled for tests and replay. [Direct signal path, tuning and measured limits](../implementation/status/ELECTROBOW_1_7_2_RELEASE_READINESS.md)
 
 ## Historical 1.7.0 graph
 

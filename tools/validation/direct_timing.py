@@ -94,6 +94,13 @@ def main():
         parser.add_argument(name, type=Path)
     parser.add_argument("--baseline", action="store_true")
     parser.add_argument(
+        "--blocks",
+        nargs="+",
+        type=int,
+        default=[16, 17, 32, 64, 128, 256, 512],
+        help="Block sizes for the Direct plugin qualification matrix",
+    )
+    parser.add_argument(
         "--cell", type=int, nargs=3, metavar=("RATE", "CHANNELS", "FRAMES")
     )
     parser.add_argument("--seconds", default=2, type=int)
@@ -117,7 +124,7 @@ def main():
             (r, ch, b, args.seconds, "direct")
             for r in (44100, 48000, 96000, 192000)
             for ch in (1, 2)
-            for b in (16, 17, 32, 64, 128, 256, 512)
+            for b in args.blocks
         ]
     with (
         args.csv.open("w", newline="") as f,
