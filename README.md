@@ -1,6 +1,6 @@
 # ElectroBow
 
-ElectroBow is a source-driven, polyphonic bowed guitar effect for mono and stereo VST3 tracks. Play into it with an ordinary guitar pickup. Attack softens the pick, and Bow Character extends the decay and brings out bow-like texture in the vibrating strings. Chords, slides, bends and vibrato pass through one continuous audio path with zero added fixed latency. The factory setting uses a 50 ms swell and half Bow Character. [1.7.1 listening examples and engineering measurements](docs/implementation/status/ELECTROBOW_1_7_1_RELEASE_READINESS.md)
+ElectroBow is a source-driven, polyphonic bowed guitar effect for mono and stereo VST3 tracks. Play into it with an ordinary guitar pickup. Attack softens the first pick and can swell again as fresh energy enters a ringing phrase, and Bow Character extends the decay and brings out bow-like texture in the vibrating strings. Chords, slides, bends and vibrato pass through one continuous audio path with zero added fixed latency. The factory setting uses a 50 ms swell and half Bow Character. [1.7.2 listening comparisons and engineering measurements](docs/implementation/status/ELECTROBOW_1_7_2_RELEASE_READINESS.md)
 
 ## Requirements
 
@@ -183,7 +183,7 @@ The six faceplate dials support host automation. New instances open with all poi
 
 | Dial | Audio response |
 | --- | --- |
-| Attack | Sets the rise time across four independently shaped frequency bands. The range is 0–500 ms and the default is 50 ms. |
+| Attack | Sets the rise time of the first attack and local repicks. Zero passes the original articulation. The range is 0–500 ms and the default is 50 ms. |
 | Bow Character | Blends the shaped guitar with its sustained, colored waveform. Full depth still processes every string in the input. |
 | Out | Trims the result before stereo-linked peak protection. Full left mutes, noon is unity, and full right adds 6.02 dB. |
 | Noise | Adds upper-string detail and a quiet, filtered friction texture driven by the strings. |
@@ -198,7 +198,7 @@ The six faceplate dials keep their VST3 parameter IDs. The plugin reads v1–v5
 sessions and restores the surviving dial values into the redesigned instrument.
 Sessions predating the texture dials start with the three depths at zero and Out
 at unity. The five former host-only parameters, including Sustain, are retired.
-The 1.7.1 engine changes the sound of existing projects, including 1.7.0 sessions. Host bypass crossfades over 5 ms.
+Existing sessions use the 1.7.2 articulation when reopened. Host bypass crossfades over 5 ms.
 
 The reference photograph is bundled with the editor for offline use. Each live
 dial rotates the corresponding face from the artwork. Dial positions and

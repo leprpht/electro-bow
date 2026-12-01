@@ -1,6 +1,7 @@
 //! Source-driven polyphonic bow effect. Every signal path has direct feedthrough
 //! or a short, input-excited history. All storage is prepared by Instrument.
 #![forbid(unsafe_code)]
+mod articulation;
 mod envelope;
 mod texture;
 
@@ -9,6 +10,8 @@ use envelope::{Ballistics, Envelope};
 
 pub(crate) struct DirectEffect {
     envelopes: [[Envelope; 4]; 2],
+    articulation: [articulation::Articulation; 2],
+    timing: articulation::Timing,
     body: [Mode; 2],
     ballistics: Ballistics,
     texture: texture::Texture,
@@ -21,6 +24,8 @@ impl DirectEffect {
     pub fn new(rate: f64) -> Self {
         Self {
             envelopes: Default::default(),
+            articulation: Default::default(),
+            timing: articulation::Timing::new(rate),
             body: [(440.0, 0.85), (1450.0, 1.10)]
                 .map(|(hz, q)| Mode::new(hz * (1.0 / rate).min(0.4 / 1450.0), q)),
             ballistics: Ballistics::new(rate),
@@ -33,6 +38,7 @@ impl DirectEffect {
 
     pub fn reset(&mut self) {
         self.envelopes = Default::default();
+        self.articulation = Default::default();
         self.texture.reset();
         self.body.iter_mut().for_each(Mode::reset);
         self.settings = None;
@@ -59,19 +65,29 @@ impl DirectEffect {
             let [attack, character, noise, saturation, movement] = *settings;
             let rub = self.texture.coefficient();
             let steps = [0.85, 0.95, 1.10, 1.25].map(|weight| 1.0 / (1.0 + attack * weight));
+            let depth = attack / (attack + 9.0 * self.samples_per_ms).max(f64::MIN_POSITIVE);
             for (ch, out) in channels.iter_mut().enumerate() {
                 let mut direct = 0.0;
                 let mut wet = [0.0; 4];
                 let lane = &mut self.envelopes[ch];
+                let samples = std::array::from_fn(|b| f64::from(bands[b][ch][i]));
+                let strength = self.articulation[ch].observe(samples, &self.timing);
                 for b in 0..4 {
-                    let x = f64::from(bands[b][ch][i]);
-                    let (shaped, supported) = lane[b].apply(x, steps[b], &self.ballistics);
+                    let x = samples[b];
+                    let (shaped, supported) = lane[b].apply(
+                        x,
+                        steps[b],
+                        depth * strength[b],
+                        self.timing.close_step,
+                        &self.ballistics,
+                    );
                     direct += shaped;
                     wet[b] = supported;
                     if b < 2 {
                         // Smooth odd saturation on the lower bands only. Parallel
                         // blend retains the chord's fundamentals at high input level.
-                        let drive = 4.0 * supported;
+                        // Set drive before makeup so a fading tail cannot earn more distortion.
+                        let drive = 4.0 * shaped;
                         let rounded = supported / (1.0 + drive * drive).sqrt();
                         wet[b] += 0.38 * saturation * (rounded - supported);
                     }

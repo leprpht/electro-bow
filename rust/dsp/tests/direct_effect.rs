@@ -207,3 +207,126 @@ fn pathological_samples_corners_and_recovery() {
         assert_eq!(render(rate, &[0.; 1024], 17, FULL), [0.; 1024]);
     }
 }
+
+// The carrier is continuous across the entire phrase. Only the added crest
+// and short pick partials are replenished. Times here are measurement labels.
+fn repicks(rate: usize, spacing: usize, weights: &[f64], hz: f64, ring: f64) -> Vec<f32> {
+    (0..spacing * weights.len())
+        .map(|i| {
+            let time = i as f64 / rate as f64;
+            let age = (i % spacing) as f64 / rate as f64;
+            let weight = weights[i / spacing];
+            let p = TAU * hz * time;
+            let carrier = (0.50 + 0.5 * weight * (-5. * age).exp()) * p.sin();
+            let pick = weight
+                * (-75. * age).exp()
+                * (0.50 * (3. * p).sin() + 0.38 * (11. * p).sin() + 0.20 * (19. * p).sin());
+            (0.18 * (carrier + pick) + 0.12 * (TAU * ring * time).sin()) as f32
+        })
+        .collect()
+}
+
+#[test]
+fn continuous_repicks_recover_at_the_output_on_every_later_stroke() {
+    let rate = 48000;
+    let spacing = rate / 4;
+    for weights in [
+        [1.; 7],
+        [1., 0.89, 0.78, 0.67, 0.57, 0.46, 0.35],
+        [0.35, 0.46, 0.57, 0.67, 0.78, 0.89, 1.],
+    ] {
+        let phrase = repicks(rate, spacing, &weights, 220., 0.);
+        for level in [0.12, 1., 2.] {
+            let input: Vec<_> = phrase.iter().map(|x| x * level).collect();
+            for character in [0., 0.5, 1.] {
+                let out = render(rate, &input, 17, InstrumentControls { character, ..FULL });
+                for (event, weight) in weights.iter().enumerate().skip(1) {
+                    let start = event * spacing;
+                    let gain = |a, b| {
+                        let range = start + a..start + b;
+                        rms(&out[range.clone()]) / rms(&input[range])
+                    };
+                    let rise = 20. * (gain(2496, 3840) / gain(96, 576)).log10();
+                    let minimum = 0.7 + 2.7 * weight;
+                    assert!(
+                        rise > minimum,
+                        "event={event} level={level} character={character} rise={rise}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn dense_strokes_stay_audible_across_attack_range() {
+    let rate = 24000;
+    for ms in [62.5, 83., 125., 250., 500.] {
+        let spacing = (rate as f64 * ms / 1000.) as usize;
+        let x = repicks(rate, spacing, &[1.; 6], 220., 0.);
+        for attack_ms in [0., 25., 50., 100., 200., 500.] {
+            let y = render(
+                rate,
+                &x,
+                64,
+                InstrumentControls {
+                    attack_ms,
+                    character: 0.5,
+                    ..FULL
+                },
+            );
+            for (a, b) in x.chunks_exact(spacing).zip(y.chunks_exact(spacing)).skip(1) {
+                let gain = rms(b) / rms(a);
+                assert!(gain > 0.25, "spacing={ms} attack={attack_ms} gain={gain}");
+            }
+        }
+    }
+}
+
+#[test]
+fn ringing_components_survive_repeated_overlapping_attacks() {
+    let rate = 48000;
+    let spacing = rate / 4;
+    for (picked, ring) in [(660., 82.), (110., 1450.), (147., 98.)] {
+        let x = repicks(rate, spacing, &[1.; 7], picked, ring);
+        let y = render(rate, &x, 127, FULL);
+        for event in 1..7 {
+            let start = event * spacing;
+            // Windows long enough to resolve even the 49 Hz shared-band spacing.
+            for hz in [ring, picked] {
+                let r = start..start + rate / 20;
+                let gain = component(&y[r.clone()], rate, hz) / component(&x[r], rate, hz);
+                assert!(
+                    gain > 0.5,
+                    "picked={picked} ring={ring} hz={hz} gain={gain}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn sustained_low_string_cycles_and_expressive_motion_do_not_pulse() {
+    let rate = 24000;
+    for vibrato_hz in [0., 4., 9.] {
+        let x: Vec<_> = (0..rate)
+            .map(|i| {
+                let t = i as f64 / rate as f64;
+                let p = TAU * 82.41 * t + 0.18 * (TAU * vibrato_hz * t).sin();
+                (0.15 * (p.sin() + 0.35 * (3. * p).sin() + 0.15 * (7. * p).sin())) as f32
+            })
+            .collect();
+        let y = render(
+            rate,
+            &x,
+            17,
+            InstrumentControls {
+                character: 0.,
+                ..FULL
+            },
+        );
+        for (a, b) in x[rate / 3..].chunks(240).zip(y[rate / 3..].chunks(240)) {
+            assert!((rms(b) / rms(a) - 1.).abs() < 0.015);
+        }
+    }
+}
