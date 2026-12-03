@@ -1,0 +1,120 @@
+//! Resident planar samples. Padding allows the interpolation filter to read
+//! continuously through either endpoint without wrapping across a file seam.
+use std::sync::OnceLock;
+
+const TAPS: usize = 32;
+const PHASES: usize = 256;
+const BANDS: usize = 49;
+pub struct Sample {
+    pub rate: f64,
+    pub frames: usize,
+    pub channels: usize,
+    data: Vec<f32>,
+}
+impl Sample {
+    pub fn new(rate: f64, frames: u64, channels: i32) -> Option<Self> {
+        if !(8000.0..=384000.).contains(&rate) || !(1..=2).contains(&channels) || frames == 0 {
+            return None;
+        }
+        let frames = usize::try_from(frames).ok()?;
+        let count = frames
+            .checked_add(2 * TAPS)?
+            .checked_mul(channels as usize)?;
+        let mut data = Vec::new();
+        data.try_reserve_exact(count).ok()?;
+        data.resize(count, 0.);
+        Some(Self {
+            rate,
+            frames,
+            channels: channels as usize,
+            data,
+        })
+    }
+
+    pub fn channel_mut(&mut self, ch: usize) -> Option<&mut [f32]> {
+        if ch >= self.channels {
+            return None;
+        }
+        let first = ch * (self.frames + 2 * TAPS) + TAPS;
+        Some(&mut self.data[first..first + self.frames])
+    }
+
+    #[inline]
+    pub fn read(&self, pos: f64, table: Option<&Band>) -> [f32; 2] {
+        let index = (pos as usize).min(self.frames - 1) + TAPS;
+        let stride = self.frames + 2 * TAPS;
+        let at = |i| {
+            let value: f32 = match table {
+                // Starts are quantized to source frames; equal-rate playback stays integral.
+                None => self.data[i],
+                Some(band) => {
+                    let phase = ((pos.fract() * PHASES as f64) as usize).min(PHASES - 1);
+                    let first = i - (TAPS / 2 - 1);
+                    self.data[first..first + TAPS]
+                        .iter()
+                        .zip(&band[phase])
+                        .map(|(s, k)| s * k)
+                        .sum()
+                }
+            };
+            if value.is_finite() {
+                value.clamp(-8., 8.)
+            } else {
+                0.
+            }
+        };
+        let left = at(index);
+        [
+            left,
+            if self.channels == 1 {
+                left
+            } else {
+                at(index + stride)
+            },
+        ]
+    }
+}
+
+pub type Band = [[f32; TAPS]; PHASES];
+/// Shared immutable polyphase filters are first built during engine creation.
+/// Downsampling selects the next lower cutoff (eighth-octave spacing) to
+/// suppress images above the host Nyquist frequency. There is no callback init.
+pub fn filters() -> &'static [Band] {
+    static TABLES: OnceLock<Vec<Band>> = OnceLock::new();
+    TABLES.get_or_init(|| {
+        (0..BANDS)
+            .map(|band| {
+                let cutoff = 2.0_f64.powf(-(band as f64) / 8.) * 0.96;
+                std::array::from_fn(|p| {
+                    let frac = p as f64 / PHASES as f64;
+                    let mut kernel: [f32; TAPS] = std::array::from_fn(|i| {
+                        let x = i as f64 - (TAPS / 2 - 1) as f64 - frac;
+                        let angle = std::f64::consts::PI * x;
+                        let sinc = if x == 0. {
+                            cutoff
+                        } else {
+                            (cutoff * angle).sin() / angle
+                        };
+                        let window = 0.42
+                            + 0.5 * (angle / (TAPS as f64 / 2.)).cos()
+                            + 0.08 * (2. * angle / (TAPS as f64 / 2.)).cos();
+                        (sinc * window) as f32
+                    });
+                    let sum: f32 = kernel.iter().sum();
+                    for k in &mut kernel {
+                        *k /= sum;
+                    }
+                    kernel
+                })
+            })
+            .collect()
+    })
+}
+
+pub fn select_filter(tables: &'static [Band], step: f64) -> Option<&'static Band> {
+    if step == 1. {
+        return None;
+    }
+    let band = (8. * step.log2()).ceil().max(0.) as usize;
+    Some(&tables[band.min(tables.len() - 1)])
+}

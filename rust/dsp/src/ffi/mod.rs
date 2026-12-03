@@ -1,6 +1,8 @@
 //! C entry points shared with the JUCE adapter via `include/electrobow_dsp.h`.
 //! Each handle owns one stream. The caller serializes access to its state and buffers.
 
+mod granular;
+pub use granular::*;
 mod instrument;
 pub use instrument::*;
 
