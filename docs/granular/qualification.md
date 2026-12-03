@@ -35,6 +35,10 @@ The packaged host subtracts the dry track to measure the added sample signal. RM
 
 Ardour 9.0 on Linux ARM64 exported two seconds at 48 kHz after restoring its saved track and automation. With a silent input the empty-slot control export measured zero RMS. Its frozen two-source session measured 0.03967 left and 0.03945 right. This run used Ubuntu 26.04, GTK 3.24.52 and WebKitGTK 2.52.6. The DAW run was an offline session test.
 
+## Desktop package checks
+
+The Windows Server 2022 x64 runner built the VST3, passed the seven native tests and reopened the WebView2 editor on five consecutive runs. The file-picker test submitted a real MP3 to Sample A and a WAV to Sample B through their Windows dialogs. The editor verified both decoded waveforms, reopened, then rendered each imported sample in isolation. On Linux, the GTK picker driver also exercised real file-list selection with Zenity 4.0.1 and 4.2.1 using an isolated temporary home directory.
+
 ## Verification limits
 
 The recorded DI renders support a musician's listening comparison. The production macOS editor opened the expected NSOpenPanel. File acceptance inside its separate system UI process remains a manual macOS check. A live-guitar playing session, physical Intel Mac timing, commercial DAW testing on Windows/macOS, and Apple notarization are outside the completed checks. The extracted macOS archive passed signature verification, and its Intel slice passed the packaged-host recall and audio test through Rosetta on Apple Silicon. Distribution targets are Windows x64, Linux x86_64 and universal macOS. ARM64 Linux was additionally built and exercised locally.
