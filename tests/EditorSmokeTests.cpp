@@ -16,6 +16,9 @@ class EditorSmokeTests final : public juce::JUCEApplication, private juce::Timer
 
     void initialise(const juce::String&) override {
         processor = std::make_unique<ElectroBowAudioProcessor>();
+        processor->sampleSlots().select(
+            0,
+            juce::File(__FILE__).getSiblingFile("fixtures").getChildFile("granular-tones-vbr.mp3"));
         openEditor();
         startTimer(100);
     }
@@ -30,7 +33,8 @@ class EditorSmokeTests final : public juce::JUCEApplication, private juce::Timer
     void openEditor() {
         // Distinct from the frontend defaults, so a rendered but disconnected
         // React page cannot pass. Reopening also checks browser teardown/reuse.
-        processor->setUiParameter("bowCharacter", completedLoads == 0 ? 0.73f : 0.29f);
+        processor->setUiParameter("gSensitivity", completedLoads == 0 ? 73.0f : 29.0f);
+        processor->setUiParameter("gFreeze", completedLoads == 0 ? 0.0f : 1.0f);
         editor = std::make_unique<ElectroBowAudioProcessorEditor>(*processor);
         editor->addToDesktop(juce::ComponentPeer::windowIsTemporary);
         editor->setVisible(true);
@@ -75,18 +79,13 @@ class EditorSmokeTests final : public juce::JUCEApplication, private juce::Timer
     }
 
     struct KnobEdit {
-        const char* label;
         const char* parameter;
         double value;
     };
 
-    static constexpr KnobEdit edits[] = {{"Attack", "attackMs", 172},
-                                         {"Out", "out", 0.78},
-                                         {"Noise", "noise", 0.26},
-                                         {"Saturation", "saturation", 0.38},
-                                         {"Spectral Movement", "spectralMovement", 0.52},
-                                         {"Bow Character", "bowCharacter", 0.64}};
-
+    static constexpr KnobEdit edits[] = {{"gAttack", 172},        {"gSustain", 78},
+                                         {"gAttackResponse", 26}, {"aDensity", 18},
+                                         {"bTexture", 52},        {"gSensitivity", 64}};
     double editValue(const KnobEdit& edit) const {
         return completedLoads == 0 ? edit.value : edit.value * 0.5;
     }
@@ -97,22 +96,31 @@ class EditorSmokeTests final : public juce::JUCEApplication, private juce::Timer
                 uiChangeRequested = true;
                 juce::Array<juce::var> values;
                 for (const auto& edit : edits)
-                    values.add(juce::var(
-                        juce::Array<juce::var>{juce::var(edit.label), juce::var(editValue(edit))}));
+                    values.add(juce::var(juce::Array<juce::var>{juce::var(edit.parameter),
+                                                                juce::var(editValue(edit))}));
                 browser->evaluateJavascript(juce::String(R"JS(
                     (edits => {
                         const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
                         for (const [label, value] of edits) {
-                            const input = document.querySelector(`input[aria-label="${label}"]`);
+                            const input = document.querySelector(`input[data-parameter="${label}"]`);
                             setter.call(input, String(value));
                             input.dispatchEvent(new Event('input', { bubbles: true }));
                         }
+                        document.querySelector('[role="switch"]').click();
                     })()JS") + juce::JSON::toString(values) +
                                             ")");
                 return;
             }
 
             const auto parameters = processor->getUiState().getProperty("parameters", {});
+            const float expectedFreeze = completedLoads == 0 ? 1.0f : 0.0f;
+            if (std::abs(static_cast<float>(parameters["gFreeze"]) - expectedFreeze) > 0.01f) {
+                if (juce::Time::getMillisecondCounterHiRes() > deadline) {
+                    lastResult = "Freeze did not reach host";
+                    finish(false);
+                }
+                return;
+            }
             for (const auto& edit : edits) {
                 const auto value = static_cast<double>(parameters.getProperty(edit.parameter, -1));
                 if (std::abs(value - editValue(edit)) > 0.0001) {
@@ -142,21 +150,26 @@ class EditorSmokeTests final : public juce::JUCEApplication, private juce::Timer
             return;
 
         evaluationPending = true;
-        const auto expectedValue = completedLoads == 0 ? "0.73" : "0.29";
+        const auto expectedValue = completedLoads == 0 ? "73" : "29";
         const auto script = juce::String(R"JS(
             (() => {
                 const shell = document.querySelector('.app-shell');
-                const character = document.querySelector('input[aria-label="Bow Character"]');
+                const character = document.querySelector('input[data-parameter="gSensitivity"]');
+                const waveform = document.querySelector('[data-slot="0"] svg path')?.getAttribute('d');
+                const realPeak = Number(waveform?.split(' ')[2]);
                 const ready = !!shell && !!character
-                    && document.querySelectorAll('input[type="range"]').length === 6
-                    && document.querySelectorAll('input[type="range"]:enabled').length === 6
-                    && shell.querySelector('img')?.naturalWidth === 1280
+                    && document.querySelectorAll('input[type="range"]').length === 24
+                    && document.querySelectorAll('input[type="range"]:enabled').length === 24
+                    && document.querySelector('[data-parameter="gFreeze"][role="switch"]')
+                    && document.querySelectorAll('[data-slot]').length >= 2
+                    && !!waveform && realPeak >= 0 && realPeak <= 1
+                    && waveform.includes(' L 200 0.')
+                    && document.querySelector('[data-slot="0"] .file-name')?.textContent === 'granular-tones-vbr.mp3'
                     && document.fonts.status === 'loaded'
-                    && document.fonts.check('20px "Barlow Condensed"')
                     && document.documentElement.scrollWidth <= window.innerWidth
                     && document.documentElement.scrollHeight <= window.innerHeight
-                    && document.querySelector('[role="status"]')?.textContent === "Connected"
-                    && Math.abs(shell.clientWidth / shell.clientHeight - 1280 / 853) < 0.01
+                    && document.querySelector('[data-connection]')?.textContent === "Connected"
+                    && Math.abs(shell.clientWidth / shell.clientHeight - 1586 / 992) < 0.01
                     && Math.abs(Number(character.value) - )JS") +
                             expectedValue + R"JS() < 0.001;
                 return {
@@ -171,7 +184,7 @@ class EditorSmokeTests final : public juce::JUCEApplication, private juce::Timer
                     })),
                     text: document.body ? document.body.innerText.slice(0, 200) : '',
                     sliders: document.querySelectorAll('input[type="range"]').length,
-                    connected: document.querySelector('[role="status"]')?.textContent === "Connected",
+                    connected: document.querySelector('[data-connection]')?.textContent === "Connected",
                     width: shell?.clientWidth,
                     character: character ? character.value : ''
                 };

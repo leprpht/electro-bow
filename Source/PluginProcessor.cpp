@@ -1,350 +1,327 @@
 #include "PluginProcessor.h"
-#ifndef ELECTROBOW_TEST_BUILD
 #include "PluginEditor.h"
-#endif
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
 namespace {
-constexpr int stateMagic = 0x45424F57; // EBOW
-constexpr double tailSeconds = 0.30;
-// JUCE converts the reported tail and the shorter bypass ramp to int frame counts.
-constexpr double maxHostRate = std::numeric_limits<int>::max() / tailSeconds;
+constexpr int freezeIndex = 8;
+constexpr int stateVersion = 1;
+constexpr int stateMagic = 0x32474245; // EBG2 little endian, distinct from EBOW
+constexpr size_t maxStringBytes = 131072;
+constexpr int maxStateBytes = 1024 * 1024;
+
+void writeString(juce::MemoryOutputStream& out, const juce::String& s) {
+    const auto length = s.getNumBytesAsUTF8();
+    out.writeInt(static_cast<int>(length));
+    out.write(s.toRawUTF8(), length);
+}
+bool readString(juce::MemoryInputStream& in, juce::String& s) {
+    if (in.getNumBytesRemaining() < 4)
+        return false;
+    const auto length = in.readInt();
+    if (length < 0 || static_cast<size_t>(length) > maxStringBytes ||
+        length > in.getNumBytesRemaining())
+        return false;
+    if (length == 0) {
+        s.clear();
+        return true;
+    }
+    const auto* start = static_cast<const char*>(in.getData()) + in.getPosition();
+    if (std::memchr(start, 0, static_cast<size_t>(length)) != nullptr ||
+        !juce::CharPointer_UTF8::isValidString(start, length))
+        return false;
+    s = juce::String::fromUTF8(start, length);
+    return in.setPosition(in.getPosition() + length);
+}
+
+bool readReference(juce::MemoryInputStream& in, SampleReference& ref) {
+    if (!readString(in, ref.path) || !readString(in, ref.homeRelative) ||
+        !readString(in, ref.fingerprint) || in.getNumBytesRemaining() < 20)
+        return false;
+    ref.frames = in.readInt64();
+    ref.rate = in.readDouble();
+    ref.channels = in.readInt();
+    if (ref.path.isEmpty())
+        return ref.homeRelative.isEmpty() && ref.fingerprint.isEmpty() && ref.frames == 0 &&
+               ref.rate == 0 && ref.channels == 0;
+    const auto relative = ref.homeRelative.replaceCharacter('\\', '/');
+    if (relative.startsWithChar('/') ||
+        (relative.length() >= 2 && relative[1] == ':' &&
+         (relative.length() == 2 || relative[2] == '/')) ||
+        juce::StringArray::fromTokens(relative, "/", "").contains(".."))
+        return false;
+    return ref.frames > 0 && std::isfinite(ref.rate) && ref.rate > 0 &&
+           (ref.channels == 1 || ref.channels == 2) && ref.fingerprint.length() == 16 &&
+           ref.fingerprint.containsOnly("0123456789abcdef");
+}
 } // namespace
+
+void ElectroBowAudioProcessor::Context::write(const std::array<float, 3>& next) {
+    sequence.fetch_add(1);
+    for (size_t i = 0; i < next.size(); ++i)
+        values[i].store(next[i]);
+    sequence.fetch_add(1);
+}
+bool ElectroBowAudioProcessor::Context::read(std::array<float, 3>& out, uint32_t& epoch) const {
+    epoch = sequence.load();
+    if (epoch == 0 || (epoch & 1u) != 0)
+        return false;
+    for (size_t i = 0; i < out.size(); ++i)
+        out[i] = values[i].load();
+    return sequence.load() == epoch;
+}
 
 ElectroBowAudioProcessor::ElectroBowAudioProcessor()
     : AudioProcessor(BusesProperties()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
-                         .withOutput("Output", juce::AudioChannelSet::stereo(), true)) {
-    auto add = [this](Control index, const char* id, const char* name, float maximum,
-                      float initial) {
-        auto attributes = juce::AudioParameterFloatAttributes();
-        if (maximum > 1.0f)
-            attributes = attributes.withLabel("ms");
-        // Host automation also enters through this range, bypassing the
-        // validation in the WebView and saved-state entry points.
-        juce::NormalisableRange<float> range{
-            0.0f, maximum, {}, {}, [initial](float low, float high, float value) {
-                return std::isfinite(value) ? std::clamp(value, low, high) : initial;
-            }};
-        auto p = std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID{id, index >= noise ? 2 : 1}, name, range, initial, attributes);
-        controls[index] = p.get();
-        addParameter(p.release()); // AudioProcessor owns the parameter.
-    };
-    add(attack, "attackMs", "Attack", 500.0f, 50.0f);
-    add(character, "bowCharacter", "Bow Character", 1.0f, 0.5f);
-    add(noise, "noise", "Noise", 1.0f, 0.5f);
-    add(saturation, "saturation", "Saturation", 1.0f, 0.5f);
-    add(movement, "spectralMovement", "Spectral Movement", 1.0f, 0.5f);
-    add(out, "out", "Out", 1.0f, 0.5f);
+                         .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      engine(eb_granular_create(48000), eb_granular_destroy) {
+    for (size_t i = 0; i < controls.size(); ++i) {
+        const auto& d = *eb_granular_parameter(static_cast<int>(i));
+        const juce::ParameterID id{d.id, 1};
+        if (i == freezeIndex)
+            controls[i] = new juce::AudioParameterBool(id, d.name, d.initial >= 0.5f);
+        else
+            controls[i] = new juce::AudioParameterFloat(
+                id, d.name, juce::NormalisableRange<float>(d.minimum, d.maximum, 0.0f, d.skew),
+                d.initial, juce::AudioParameterFloatAttributes().withLabel(d.unit));
+        addParameter(controls[i]); // AudioProcessor assumes ownership.
+    }
 }
-
-void ElectroBowAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
-    const int channels = getTotalNumInputChannels();
-    if (!std::isfinite(sampleRate) || sampleRate <= 0.0 || sampleRate > maxHostRate ||
-        (!std::isfinite(1200.0 / sampleRate)) || channels < 1 || channels > maxChannels) {
-        releaseResources();
+float ElectroBowAudioProcessor::value(size_t i) const {
+    if (i == freezeIndex)
+        return static_cast<juce::AudioParameterBool*>(controls[i])->get() ? 1.0f : 0.0f;
+    const float v = static_cast<juce::AudioParameterFloat*>(controls[i])->get();
+    const auto& d = *eb_granular_parameter(static_cast<int>(i));
+    return std::isfinite(v) ? std::clamp(v, d.minimum, d.maximum) : d.initial;
+}
+void ElectroBowAudioProcessor::prepareToPlay(double rate, int blockSize) {
+    prepared = engine && eb_granular_prepare(engine.get(), rate) != 0;
+    if (!prepared)
         return;
-    }
-
-    // Host block size is a hint. Bound scratch space for offline hosts and
-    // use a normal chunk size when the host has no estimate yet.
-    const int capacity = samplesPerBlock > 0 ? std::min(samplesPerBlock, 8192) : 256;
-    instrument.reset(eb_instrument_create(sampleRate, capacity, channels));
-    if (!instrument) {
-        releaseResources();
-        return;
-    }
-    wetBuffer.setSize(channels, capacity);
-    bypassMix.reset(sampleRate, 0.005);
-    inputLevel.store(0.0f, std::memory_order_relaxed);
+    dryScratch.setSize(2, blockSize > 0 ? std::min(blockSize, 8192) : 256);
+    bypassMix.reset(rate, 0.005);
     firstBlock = true;
+    inputLevel.store(0);
     setLatencySamples(0);
 }
-
 void ElectroBowAudioProcessor::releaseResources() {
-    instrument.reset();
-    wetBuffer.setSize(0, 0);
-    inputLevel.store(0.0f, std::memory_order_relaxed);
-    firstBlock = true;
+    prepared = false;
+    reset();
+    dryScratch.setSize(0, 0);
 }
-
 void ElectroBowAudioProcessor::reset() {
-    inputLevel.store(0.0f, std::memory_order_relaxed);
+    eb_granular_reset(engine.get());
     firstBlock = true;
-    eb_instrument_reset(instrument.get());
+    inputLevel.store(0);
 }
-
 bool ElectroBowAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {
     const auto input = layouts.getMainInputChannelSet();
-
-    const auto output = layouts.getMainOutputChannelSet();
-
-    if (input != juce::AudioChannelSet::mono() && input != juce::AudioChannelSet::stereo()) {
-        return false;
-    }
-
-    return output == input;
+    return (input == juce::AudioChannelSet::mono() || input == juce::AudioChannelSet::stereo()) &&
+           layouts.getMainOutputChannelSet() == input;
 }
-
-void ElectroBowAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
-                                            juce::MidiBuffer& midi) {
-    juce::ignoreUnused(midi);
-    render(buffer, false);
+void ElectroBowAudioProcessor::processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer&) {
+    render(b, false);
 }
-
-void ElectroBowAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer,
-                                                    juce::MidiBuffer& midi) {
-    juce::ignoreUnused(midi);
-    render(buffer, true);
+void ElectroBowAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& b,
+                                                    juce::MidiBuffer&) {
+    render(b, true);
 }
-
 void ElectroBowAudioProcessor::render(juce::AudioBuffer<float>& buffer, bool bypassed) {
     juce::ScopedNoDenormals noDenormals;
-    const int channels = getTotalNumInputChannels();
-    const int samples = buffer.getNumSamples();
-    for (int channel = channels; channel < buffer.getNumChannels(); ++channel)
-        buffer.clear(channel, 0, samples);
-
-    if (!instrument || wetBuffer.getNumChannels() != channels ||
-        buffer.getNumChannels() < channels) {
-        buffer.clear();
+    const int channels = std::min(buffer.getNumChannels(), getTotalNumInputChannels());
+    const int frames = buffer.getNumSamples();
+    for (int c = channels; c < buffer.getNumChannels(); ++c)
+        buffer.clear(c, 0, frames);
+    if (!prepared || channels < 1 || channels > 2 || frames == 0)
         return;
+    samples.applyPending(engine.get());
+    std::array<float, EB_GRANULAR_PARAM_COUNT> values;
+    for (size_t i = 0; i < values.size(); ++i)
+        values[i] = value(i);
+    std::array<float, 3> ctx{};
+    uint32_t epoch = 0;
+    const bool restoring =
+        requested.sequence.load() != consumed.load() && requested.read(ctx, epoch);
+    if (restoring) {
+        // Negative strength denotes a preset with no stored Freeze context.
+        if (ctx[0] >= 0)
+            eb_granular_set_freeze(engine.get(), ctx.data());
+        else
+            eb_granular_clear_freeze(engine.get());
     }
-
-    // Keep one control snapshot for the entire host callback, including chunks.
-    if (samples == 0)
-        return;
-    const EbInstrumentControls settings{controls[attack]->get(),   controls[character]->get(),
-                                        controls[noise]->get(),    controls[saturation]->get(),
-                                        controls[movement]->get(), controls[out]->get()};
-    const float dryTarget = bypassed ? 1.0f : 0.0f;
+    const float target = bypassed ? 1.0f : 0.0f;
     if (firstBlock) {
-        bypassMix.setCurrentAndTargetValue(dryTarget);
+        bypassMix.setCurrentAndTargetValue(target);
         firstBlock = false;
     }
-    bypassMix.setTargetValue(dryTarget);
-
-    // A host may exceed its advertised maximum. Chunk without reallocating or
-    // dropping audio; each channel's filter history continues across chunks.
-    for (int offset = 0; offset < samples;) {
-        const int count = std::min(wetBuffer.getNumSamples(), samples - offset);
-        std::array<const float*, maxChannels> input{};
-        std::array<float*, maxChannels> output{};
+    bypassMix.setTargetValue(target);
+    float peak = 0;
+    for (int offset = 0; offset < frames;) {
+        const int count = std::min(frames - offset, dryScratch.getNumSamples());
         const bool mixDry = bypassed || bypassMix.isSmoothing();
-        for (int channel = 0; channel < channels; ++channel) {
-            input[static_cast<std::size_t>(channel)] = buffer.getReadPointer(channel, offset);
-            output[static_cast<std::size_t>(channel)] =
-                mixDry ? wetBuffer.getWritePointer(channel)
-                       : buffer.getWritePointer(channel, offset);
+        std::array<float*, 2> output{};
+        for (int c = 0; c < channels; ++c) {
+            output[static_cast<size_t>(c)] = buffer.getWritePointer(c, offset);
+            const auto v = buffer.getMagnitude(c, offset, count);
+            if (std::isfinite(v))
+                peak = std::max(peak, v);
+            if (mixDry)
+                dryScratch.copyFrom(c, 0, buffer, c, offset, count);
         }
-
-        if (!eb_instrument_process(instrument.get(), input.data(), output.data(), count,
-                                   settings)) {
-            buffer.clear();
-            return;
-        }
-        if (mixDry) {
+        eb_granular_process(engine.get(), output.data(), channels, count, values.data());
+        if (mixDry)
             for (int i = 0; i < count; ++i) {
-                const float dryGain = bypassMix.getNextValue();
-                for (int ch = 0; ch < channels; ++ch) {
-                    const float dry = input[static_cast<size_t>(ch)][i];
-                    buffer.setSample(ch, offset + i,
-                                     dryGain * (std::isfinite(dry) ? dry : 0.0f) +
-                                         (1.0f - dryGain) * output[static_cast<size_t>(ch)][i]);
+                const auto gain = bypassMix.getNextValue();
+                for (int c = 0; c < channels; ++c) {
+                    const auto dry = dryScratch.getSample(c, i);
+                    auto& wet = output[static_cast<size_t>(c)][i];
+                    wet += gain * ((std::isfinite(dry) ? dry : 0.0f) - wet);
+                    if (gain == 1.0f)
+                        wet = std::isfinite(dry) ? dry : 0.0f;
                 }
             }
-        }
         offset += count;
     }
-    inputLevel.store(eb_instrument_input_level(instrument.get()), std::memory_order_relaxed);
-}
-
-juce::AudioProcessorEditor* ElectroBowAudioProcessor::createEditor() {
-#ifdef ELECTROBOW_TEST_BUILD
-    return nullptr;
-#else
-    return new ElectroBowAudioProcessorEditor(*this);
-#endif
-}
-
-bool ElectroBowAudioProcessor::hasEditor() const {
-    return true;
-}
-
-const juce::String ElectroBowAudioProcessor::getName() const {
-    return JucePlugin_Name;
-}
-
-bool ElectroBowAudioProcessor::acceptsMidi() const {
-    return false;
-}
-
-bool ElectroBowAudioProcessor::producesMidi() const {
-    return false;
-}
-
-bool ElectroBowAudioProcessor::isMidiEffect() const {
-    return false;
+    if (!eb_granular_get_freeze(engine.get(), ctx.data()))
+        ctx = {-1, 0, 0};
+    if (ctx != previousCapture) {
+        captured.write(ctx);
+        previousCapture = ctx;
+    }
+    if (restoring)
+        consumed.store(epoch);
+    inputLevel.store(std::min(1.0f, peak), std::memory_order_relaxed);
 }
 
 double ElectroBowAudioProcessor::getTailLengthSeconds() const {
-    // At low rates the modes scale with Nyquist, so their decay takes a
-    // fixed number of frames. Preserve the 4 kHz decay allowance in frames.
-    const double rate = getSampleRate();
-    if (!std::isfinite(rate) || rate > maxHostRate)
-        return 0.0;
-    if (rate > 0.0 && !std::isfinite(1200.0 / rate))
-        return 0.0;
-    return rate > 0.0 ? std::max(tailSeconds, 1200.0 / rate) : tailSeconds;
+    // VST3 maps infinity to kInfiniteTail. Some hosts only query on activation.
+    if (value(freezeIndex) > 0.5f)
+        return std::numeric_limits<double>::infinity();
+    return 30.0;
+}
+juce::AudioProcessorEditor* ElectroBowAudioProcessor::createEditor() {
+    return new ElectroBowAudioProcessorEditor(*this);
+}
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {
+    return new ElectroBowAudioProcessor();
 }
 
-int ElectroBowAudioProcessor::getNumPrograms() {
-    return 1;
+void ElectroBowAudioProcessor::getStateInformation(juce::MemoryBlock& dest) {
+    std::lock_guard lock(stateMutex);
+    juce::MemoryOutputStream out(dest, false);
+    out.writeInt(stateMagic);
+    out.writeInt(stateVersion);
+    for (size_t i = 0; i < controls.size(); ++i)
+        out.writeFloat(value(i));
+    std::array<float, 3> context{-1, 0, 0}, candidate{};
+    uint32_t epoch;
+    // A project may be re-saved before the first restored processing block.
+    if (requested.read(candidate, epoch) && consumed.load() != epoch)
+        context = candidate;
+    else if (captured.read(candidate, epoch))
+        context = candidate;
+    for (float v : context)
+        out.writeFloat(v);
+    for (int i = 0; i < 2; ++i) {
+        const auto ref = samples.reference(i);
+        writeString(out, ref.path);
+        writeString(out, ref.homeRelative);
+        writeString(out, ref.fingerprint);
+        out.writeInt64(ref.frames);
+        out.writeDouble(ref.rate);
+        out.writeInt(ref.channels);
+    }
 }
-
-int ElectroBowAudioProcessor::getCurrentProgram() {
-    return 0;
-}
-
-void ElectroBowAudioProcessor::setCurrentProgram(int index) {
-    juce::ignoreUnused(index);
-}
-
-const juce::String ElectroBowAudioProcessor::getProgramName(int index) {
-    juce::ignoreUnused(index);
-
-    return {};
-}
-
-void ElectroBowAudioProcessor::changeProgramName(int index, const juce::String& newName) {
-    juce::ignoreUnused(index);
-    juce::ignoreUnused(newName);
-}
-
-void ElectroBowAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
-    juce::MemoryOutputStream stream(destData, false);
-
-    stream.writeInt(stateMagic);
-    stream.writeInt(5);
-    for (const auto* parameter : controls)
-        stream.writeFloat(parameter->get());
-}
-
-void ElectroBowAudioProcessor::setStateInformation(const void* data, int sizeInBytes) {
-    if (data == nullptr || sizeInBytes < 8)
+void ElectroBowAudioProcessor::setStateInformation(const void* data, int bytes) {
+    if (!data || bytes < 8 + 4 * (EB_GRANULAR_PARAM_COUNT + 3) || bytes > maxStateBytes)
         return;
-    juce::MemoryInputStream stream(data, static_cast<size_t>(sizeInBytes), false);
-    if (stream.readInt() != stateMagic)
+    juce::MemoryInputStream in(data, static_cast<size_t>(bytes), false);
+    if (in.readInt() != stateMagic || in.readInt() != stateVersion)
         return;
-    const int version = stream.readInt();
-    if (version < 1 || version > 5)
-        return;
-    const int count =
-        version == 5 ? static_cast<int>(numControls) : (version == 4 ? 11 : version + 4);
-    if (sizeInBytes < 8 + count * 4)
-        return;
-
-    // Validate even retired fields before applying any part of a preset.
-    std::array<float, 11> stored{};
-    for (int i = 0; i < count; ++i) {
-        auto& value = stored[static_cast<size_t>(i)];
-        value = stream.readFloat();
-        if (!std::isfinite(value))
+    std::array<float, EB_GRANULAR_PARAM_COUNT> values;
+    for (size_t i = 0; i < values.size(); ++i) {
+        values[i] = in.readFloat();
+        const auto& d = *eb_granular_parameter(static_cast<int>(i));
+        if (!std::isfinite(values[i]) || values[i] < d.minimum || values[i] > d.maximum ||
+            (i == freezeIndex && values[i] != 0 && values[i] != 1))
             return;
     }
-    std::array<float, numControls> values{};
-    if (version == 5)
-        std::copy_n(stored.begin(), numControls, values.begin());
-    else
-        values = {stored[3], stored[5], stored[7],
-                  stored[8], stored[9], version == 4 ? stored[10] : 0.5f};
-    for (size_t i = 0; i < controls.size(); ++i)
+    std::array<float, 3> context;
+    for (size_t i = 0; i < context.size(); ++i) {
+        context[i] = in.readFloat();
+        if (i == 0 && context[i] == -1)
+            continue;
+        if (!std::isfinite(context[i]) || context[i] < 0 || context[i] > 1)
+            return;
+    }
+    std::array<SampleReference, 2> refs;
+    for (auto& ref : refs)
+        if (!readReference(in, ref))
+            return;
+    if (!in.isExhausted())
+        return;
+    std::lock_guard lock(stateMutex);
+    for (int i = 0; i < 2; ++i)
+        samples.restore(i, refs[static_cast<size_t>(i)]);
+    for (size_t i = 0; i < values.size(); ++i)
         controls[i]->setValueNotifyingHost(controls[i]->convertTo0to1(values[i]));
+    requested.write(context);
 }
 
-float ElectroBowAudioProcessor::getPitchFrequencyHz() const noexcept {
-    return 0.0f;
-}
-float ElectroBowAudioProcessor::getPitchConfidence() const noexcept {
-    return 0.0f;
-}
-int ElectroBowAudioProcessor::getPitchMidiNote() const noexcept {
-    return 0;
-}
-int ElectroBowAudioProcessor::getActiveVoiceCount() const noexcept {
-    return 0;
-}
-float ElectroBowAudioProcessor::getVoiceFrequencyHz(int index) const noexcept {
-    juce::ignoreUnused(index);
-    return 0.0f;
-}
-float ElectroBowAudioProcessor::getVoiceStrength(int index) const noexcept {
-    juce::ignoreUnused(index);
-    return 0.0f;
-}
-
-juce::var ElectroBowAudioProcessor::getUiState() const {
-    auto* state = new juce::DynamicObject();
-    auto* parameters = new juce::DynamicObject();
-
-    for (const auto* parameter : controls)
-        parameters->setProperty(parameter->paramID, parameter->get());
-    state->setProperty("parameters", juce::var(parameters));
-    state->setProperty("inputLevel", inputLevel.load(std::memory_order_relaxed));
-
-    auto* pitch = new juce::DynamicObject();
-    pitch->setProperty("note", juce::String("—"));
-    pitch->setProperty("frequencyHz", 0.0f);
-    pitch->setProperty("confidence", 0.0f);
-    state->setProperty("pitch", juce::var(pitch));
-
-    juce::Array<juce::var> voices;
-    state->setProperty("voices", voices);
-
-    return juce::var(state);
-}
-
-void ElectroBowAudioProcessor::setUiParameter(const juce::String& parameterId,
-                                              float value) noexcept {
-    if (!std::isfinite(value))
-        return;
-
+juce::var ElectroBowAudioProcessor::getUiState(bool descriptors) const {
+    auto* out = new juce::DynamicObject();
+    auto* params = new juce::DynamicObject();
+    juce::Array<juce::var> descriptions;
     for (size_t i = 0; i < controls.size(); ++i) {
-        auto* parameter = controls[i];
-        if (parameter->paramID != parameterId)
-            continue;
-        // Keyboard edits and double-click reset are single-value gestures.
-        if (!uiGestures[i])
-            parameter->beginChangeGesture();
-        parameter->setValueNotifyingHost(parameter->convertTo0to1(value));
-        if (!uiGestures[i])
-            parameter->endChangeGesture();
-        return;
+        const auto& d = *eb_granular_parameter(static_cast<int>(i));
+        params->setProperty(d.id, value(i));
+        if (descriptors) {
+            auto* p = new juce::DynamicObject();
+            p->setProperty("id", juce::String(d.id));
+            p->setProperty("name", juce::String(d.name));
+            p->setProperty("unit", juce::String(d.unit));
+            p->setProperty("minimum", d.minimum);
+            p->setProperty("maximum", d.maximum);
+            p->setProperty("initial", d.initial);
+            p->setProperty("skew", d.skew);
+            descriptions.add(juce::var(p));
+        }
     }
+    out->setProperty("parameters", juce::var(params));
+    if (descriptors)
+        out->setProperty("descriptors", descriptions);
+    out->setProperty("inputLevel", inputLevel.load(std::memory_order_relaxed));
+    out->setProperty("samples", juce::Array<juce::var>{samples.uiState(0), samples.uiState(1)});
+    return juce::var(out);
 }
-
+void ElectroBowAudioProcessor::setUiParameter(const juce::String& id, float v) {
+    if (!std::isfinite(v))
+        return;
+    for (size_t i = 0; i < controls.size(); ++i)
+        if (controls[i]->paramID == id) {
+            if (!uiGestures[i])
+                controls[i]->beginChangeGesture();
+            controls[i]->setValueNotifyingHost(controls[i]->convertTo0to1(v));
+            if (!uiGestures[i])
+                controls[i]->endChangeGesture();
+            return;
+        }
+}
 void ElectroBowAudioProcessor::setUiGesture(const juce::String& id, bool active) {
-    for (size_t i = 0; i < controls.size(); ++i) {
-        if (controls[i]->paramID != id || uiGestures[i] == active)
-            continue;
-        uiGestures[i] = active;
-        if (active)
-            controls[i]->beginChangeGesture();
-        else
-            controls[i]->endChangeGesture();
-    }
+    for (size_t i = 0; i < controls.size(); ++i)
+        if (controls[i]->paramID == id && uiGestures[i] != active) {
+            uiGestures[i] = active;
+            if (active)
+                controls[i]->beginChangeGesture();
+            else
+                controls[i]->endChangeGesture();
+        }
 }
-
 void ElectroBowAudioProcessor::endUiGestures() {
     for (size_t i = 0; i < controls.size(); ++i)
         if (uiGestures[i])
             setUiGesture(controls[i]->paramID, false);
-}
-
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {
-    return new ElectroBowAudioProcessor();
 }

@@ -1,92 +1,85 @@
 #pragma once
 
-#include <juce_audio_utils/juce_audio_utils.h>
-
-#include <electrobow_dsp.h>
-
+#include "GranularSamples.h"
 #include <array>
-#include <memory>
-
 #include <atomic>
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <memory>
+#include <mutex>
 
-class ElectroBowAudioProcessor : public juce::AudioProcessor {
+class ElectroBowAudioProcessor final : public juce::AudioProcessor {
   public:
     ElectroBowAudioProcessor();
     ~ElectroBowAudioProcessor() override = default;
-
-    void prepareToPlay(double sampleRate, int samplesPerBlock) override;
-
+    void prepareToPlay(double, int) override;
     void releaseResources() override;
-
-    bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
-
-    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
-
-    void processBlockBypassed(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     void reset() override;
-
+    bool isBusesLayoutSupported(const BusesLayout&) const override;
+    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlockBypassed(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     juce::AudioProcessorEditor* createEditor() override;
-
-    bool hasEditor() const override;
-
-    const juce::String getName() const override;
-
-    bool acceptsMidi() const override;
-
-    bool producesMidi() const override;
-
-    bool isMidiEffect() const override;
-
+    bool hasEditor() const override {
+        return true;
+    }
+    const juce::String getName() const override {
+        return JucePlugin_Name;
+    }
+    bool acceptsMidi() const override {
+        return false;
+    }
+    bool producesMidi() const override {
+        return false;
+    }
+    bool isMidiEffect() const override {
+        return false;
+    }
     double getTailLengthSeconds() const override;
+    int getNumPrograms() override {
+        return 1;
+    }
+    int getCurrentProgram() override {
+        return 0;
+    }
+    void setCurrentProgram(int) override {}
+    const juce::String getProgramName(int) override {
+        return {};
+    }
+    void changeProgramName(int, const juce::String&) override {}
+    void getStateInformation(juce::MemoryBlock&) override;
+    void setStateInformation(const void*, int) override;
 
-    int getNumPrograms() override;
-
-    int getCurrentProgram() override;
-
-    void setCurrentProgram(int index) override;
-
-    const juce::String getProgramName(int index) override;
-
-    void changeProgramName(int index, const juce::String& newName) override;
-
-    void getStateInformation(juce::MemoryBlock& destData) override;
-
-    void setStateInformation(const void* data, int sizeInBytes) override;
-
-    // Legacy pitch/voice telemetry stays idle; the signal path processes original audio.
-    float getPitchFrequencyHz() const noexcept;
-
-    float getPitchConfidence() const noexcept;
-
-    int getPitchMidiNote() const noexcept;
-
-    int getActiveVoiceCount() const noexcept;
-
-    float getVoiceFrequencyHz(int index) const noexcept;
-
-    float getVoiceStrength(int index) const noexcept;
-
-    // The WebView and the audio callback read the host parameters directly.
-    juce::var getUiState() const;
-
-    void setUiParameter(const juce::String& parameterId, float value) noexcept;
-
-    void setUiGesture(const juce::String& parameterId, bool active);
+    juce::var getUiState(bool descriptors = false) const;
+    void setUiParameter(const juce::String&, float);
+    void setUiGesture(const juce::String&, bool);
     void endUiGestures();
+    GranularSamples& sampleSlots() {
+        return samples;
+    }
 
   private:
-    // EBOW v5 order. VST3 automation uses the stable string-based parameter IDs.
-    enum Control { attack, character, noise, saturation, movement, out, numControls };
-    static constexpr int maxChannels = 2;
-    std::array<juce::AudioParameterFloat*, numControls> controls{};
-    std::array<bool, numControls> uiGestures{};
-    std::unique_ptr<EbInstrument, decltype(&eb_instrument_destroy)> instrument{
-        nullptr, eb_instrument_destroy};
-    std::atomic<float> inputLevel{0.0f};
-    juce::AudioBuffer<float> wetBuffer;
+    // Atomic snapshots keep host state calls off the engine. A reader attempts
+    // once per audio block if a controller is currently updating the context.
+    struct Context {
+        std::atomic<uint32_t> sequence{0};
+        std::array<std::atomic<float>, 3> values{};
+        void write(const std::array<float, 3>&);
+        bool read(std::array<float, 3>&, uint32_t&) const;
+    };
+    void render(juce::AudioBuffer<float>&, bool);
+    float value(size_t) const;
+    std::array<juce::RangedAudioParameter*, EB_GRANULAR_PARAM_COUNT> controls{};
+    std::array<bool, EB_GRANULAR_PARAM_COUNT> uiGestures{};
+    std::unique_ptr<EbGranular, decltype(&eb_granular_destroy)> engine{nullptr,
+                                                                       eb_granular_destroy};
+    GranularSamples samples;
+    mutable std::mutex stateMutex;
+    Context requested, captured;
+    std::array<float, 3> previousCapture{-1.0f, 0.0f, 0.0f};
+    std::atomic<uint32_t> consumed{0};
+    std::atomic<float> inputLevel{0};
+    juce::AudioBuffer<float> dryScratch;
     juce::SmoothedValue<float> bypassMix;
+    bool prepared = false;
     bool firstBlock = true;
-    void render(juce::AudioBuffer<float>& buffer, bool bypassed);
-
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ElectroBowAudioProcessor)
 };

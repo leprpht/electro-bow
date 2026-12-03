@@ -19,6 +19,8 @@ class ElectroBowAudioProcessorEditor : public juce::AudioProcessorEditor, privat
     ElectroBowAudioProcessor& processorRef;
     std::unique_ptr<juce::WebBrowserComponent> webComponent;
     juce::Label browserError;
+    std::array<std::unique_ptr<juce::FileChooser>, 2> choosers;
+    void chooseSample(int slot);
 
     std::optional<juce::WebBrowserComponent::Resource> getResource(const juce::String& url) const;
 
