@@ -1,0 +1,26 @@
+id	name	unit	minimum	maximum	initial	skew
+gAttack	Attack	ms	2.	1500.	70.	0.4
+gSustain	Sustain	%	0.	100.	65.	1.
+gRelease	Release	ms	15.	4000.	420.	0.45
+gTail	Tail	ms	4.	900.	180.	0.5
+gSensitivity	Sensitivity	%	0.	100.	55.	1.
+gAttackResponse	Attack Response	%	0.	100.	55.	1.
+gDynamics	Dynamics	%	0.	100.	65.	1.
+gPersistence	Persistence	ms	0.	1600.	120.	0.5
+gFreeze	Freeze		0.	1.	0.	1.
+aGrainSize	A Grain Size	ms	12.	750.	140.	0.5
+aDensity	A Density	Hz	0.5	50.	13.	0.55
+aPosition	A Position	%	0.	100.	35.	1.
+aDrift	A Drift	%	0.	100.	14.	1.
+aOverlap	A Overlap	%	0.	100.	35.	1.
+aTexture	A Texture	%	0.	100.	24.	1.
+aRelease	A Release	%	0.	100.	50.	1.
+aLevel	A Level	%	0.	100.	65.	1.
+bGrainSize	B Grain Size	ms	12.	750.	140.	0.5
+bDensity	B Density	Hz	0.5	50.	13.	0.55
+bPosition	B Position	%	0.	100.	35.	1.
+bDrift	B Drift	%	0.	100.	14.	1.
+bOverlap	B Overlap	%	0.	100.	35.	1.
+bTexture	B Texture	%	0.	100.	24.	1.
+bRelease	B Release	%	0.	100.	50.	1.
+bLevel	B Level	%	0.	100.	65.	1.
