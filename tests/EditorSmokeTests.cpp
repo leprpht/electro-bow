@@ -5,7 +5,9 @@
 // Use the production editor, binary assets and JUCE implementation from the
 // plugin target. A browser that falls back to IE must fail this test even if
 // the C++ build itself succeeds.
-class EditorSmokeTests final : public juce::JUCEApplication, private juce::Timer {
+class EditorSmokeTests final : public juce::JUCEApplication,
+                               private juce::Timer,
+                               private juce::AudioProcessorListener {
   public:
     const juce::String getApplicationName() override {
         return "ElectroBow editor smoke test";
@@ -16,6 +18,7 @@ class EditorSmokeTests final : public juce::JUCEApplication, private juce::Timer
 
     void initialise(const juce::String&) override {
         processor = std::make_unique<ElectroBowAudioProcessor>();
+        processor->addListener(this);
         processor->sampleSlots().select(
             0,
             juce::File(__FILE__).getSiblingFile("fixtures").getChildFile("granular-tones-vbr.mp3"));
@@ -26,10 +29,16 @@ class EditorSmokeTests final : public juce::JUCEApplication, private juce::Timer
     void shutdown() override {
         stopTimer();
         editor.reset();
+        processor->removeListener(this);
         processor.reset();
     }
 
   private:
+    void audioProcessorParameterChanged(juce::AudioProcessor*, int, float) override {}
+    void audioProcessorChanged(juce::AudioProcessor*, const ChangeDetails& details) override {
+        if (details.nonParameterStateChanged)
+            fileChangeNotified = true;
+    }
     void openEditor() {
         // Distinct from the frontend defaults, so a rendered but disconnected
         // React page cannot pass. Reopening also checks browser teardown/reuse.
@@ -193,7 +202,7 @@ class EditorSmokeTests final : public juce::JUCEApplication, private juce::Timer
         browser->evaluateJavascript(script, [this](auto result) {
             evaluationPending = false;
             if (const auto* value = result.getResult()) {
-                ready = static_cast<bool>(value->getProperty("ready", false));
+                ready = fileChangeNotified && static_cast<bool>(value->getProperty("ready", false));
                 lastResult = juce::JSON::toString(*value);
             } else if (const auto* error = result.getError()) {
                 lastResult = error->message;
@@ -207,6 +216,7 @@ class EditorSmokeTests final : public juce::JUCEApplication, private juce::Timer
     double deadline = 0.0;
     double openedAt = 0.0;
     int completedLoads = 0;
+    bool fileChangeNotified = false;
     bool ready = false;
     bool uiChangeRequested = false;
     bool evaluationPending = false;

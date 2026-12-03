@@ -71,7 +71,6 @@ class ElectroBowAudioProcessor final : public juce::AudioProcessor {
     std::array<bool, EB_GRANULAR_PARAM_COUNT> uiGestures{};
     std::unique_ptr<EbGranular, decltype(&eb_granular_destroy)> engine{nullptr,
                                                                        eb_granular_destroy};
-    GranularSamples samples;
     mutable std::mutex stateMutex;
     Context requested, captured;
     std::array<float, 3> previousCapture{-1.0f, 0.0f, 0.0f};
@@ -81,5 +80,7 @@ class ElectroBowAudioProcessor final : public juce::AudioProcessor {
     juce::SmoothedValue<float> bypassMix;
     bool prepared = false;
     bool firstBlock = true;
+    GranularSamples
+        samples; // joins workers and host notifications before destroying processor state
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ElectroBowAudioProcessor)
 };

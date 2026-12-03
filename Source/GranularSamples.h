@@ -2,7 +2,9 @@
 
 #include <array>
 #include <electrobow_granular.h>
+#include <functional>
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_events/juce_events.h>
 #include <memory>
 
 // Persist references independently of the editor and decoder lifetime.
@@ -15,7 +17,7 @@ struct SampleReference {
 
 class GranularSamples {
   public:
-    GranularSamples();
+    explicit GranularSamples(std::function<void()> stateChanged);
     ~GranularSamples();
 
     void select(int slot, const juce::File& file);
@@ -30,5 +32,6 @@ class GranularSamples {
 
   private:
     struct Slot;
+    juce::LockingAsyncUpdater notifyHost;
     std::array<std::unique_ptr<Slot>, 2> slots;
 };

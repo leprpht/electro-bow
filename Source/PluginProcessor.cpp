@@ -45,7 +45,7 @@ bool readReference(juce::MemoryInputStream& in, SampleReference& ref) {
     ref.channels = in.readInt();
     if (ref.path.isEmpty())
         return ref.homeRelative.isEmpty() && ref.fingerprint.isEmpty() && ref.frames == 0 &&
-               ref.rate == 0 && ref.channels == 0;
+               juce::exactlyEqual(ref.rate, 0.0) && ref.channels == 0;
     const auto relative = ref.homeRelative.replaceCharacter('\\', '/');
     if (relative.startsWithChar('/') ||
         (relative.length() >= 2 && relative[1] == ':' &&
@@ -77,7 +77,8 @@ ElectroBowAudioProcessor::ElectroBowAudioProcessor()
     : AudioProcessor(BusesProperties()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      engine(eb_granular_create(48000), eb_granular_destroy) {
+      engine(eb_granular_create(48000), eb_granular_destroy),
+      samples([this] { updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true)); }) {
     for (size_t i = 0; i < controls.size(); ++i) {
         const auto& d = *eb_granular_parameter(static_cast<int>(i));
         const juce::ParameterID id{d.id, 1};
@@ -246,13 +247,13 @@ void ElectroBowAudioProcessor::setStateInformation(const void* data, int bytes) 
         values[i] = in.readFloat();
         const auto& d = *eb_granular_parameter(static_cast<int>(i));
         if (!std::isfinite(values[i]) || values[i] < d.minimum || values[i] > d.maximum ||
-            (i == freezeIndex && values[i] != 0 && values[i] != 1))
+            (i == freezeIndex && values[i] > 0.0f && values[i] < 1.0f))
             return;
     }
     std::array<float, 3> context;
     for (size_t i = 0; i < context.size(); ++i) {
         context[i] = in.readFloat();
-        if (i == 0 && context[i] == -1)
+        if (i == 0 && juce::exactlyEqual(context[i], -1.0f))
             continue;
         if (!std::isfinite(context[i]) || context[i] < 0 || context[i] > 1)
             return;

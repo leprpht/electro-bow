@@ -22,7 +22,9 @@ int sampleSlot(const juce::Array<juce::var>& args) {
     if (args.isEmpty() || !(args[0].isInt() || args[0].isInt64() || args[0].isDouble()))
         return -1;
     const auto value = static_cast<double>(args[0]);
-    return value == 0 ? 0 : value == 1 ? 1 : -1;
+    if (juce::exactlyEqual(value, 0.0))
+        return 0;
+    return juce::exactlyEqual(value, 1.0) ? 1 : -1;
 }
 bool number(const juce::var& value) {
     return value.isInt() || value.isInt64() || value.isDouble();

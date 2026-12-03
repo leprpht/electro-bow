@@ -54,6 +54,35 @@ void writeWave(const juce::File& target, int seconds) {
     require(target.replaceWithData(bytes.getData(), bytes.getSize()), "WAV fixture");
 }
 
+// Exercise tiny buffers and the common PCM representations with the JUCE writer.
+void checkShortWaveFormats(ElectroBowAudioProcessor& processor, const juce::File& dir) {
+    for (const int width : {8, 16, 24, 32}) {
+        const auto file = dir.getChildFile("short-" + juce::String(width) + ".wav");
+        std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+        const auto format = width == 32
+                                ? juce::AudioFormatWriterOptions::SampleFormat::floatingPoint
+                                : juce::AudioFormatWriterOptions::SampleFormat::integral;
+        const auto options = juce::AudioFormatWriterOptions{}
+                                 .withBitsPerSample(width)
+                                 .withSampleRate(44100)
+                                 .withNumChannels(1)
+                                 .withSampleFormat(format);
+        auto writer = juce::WavAudioFormat{}.createWriterFor(stream, options);
+        require(writer != nullptr, "create short PCM fixture");
+        juce::AudioBuffer<float> shortAudio(1, 3);
+        shortAudio.setSample(0, 0, 0);
+        shortAudio.setSample(0, 1, -0.75f);
+        shortAudio.setSample(0, 2, 0.25f);
+        require(writer->writeFromAudioSampleBuffer(shortAudio, 0, 3), "write short PCM fixture");
+        writer.reset();
+        processor.sampleSlots().select(0, file);
+        waitFor(processor, 0, "ready");
+        const auto revision = static_cast<int>(processor.getUiState()["samples"][0]["revision"]);
+        const auto peaks = processor.sampleSlots().waveform(0, revision);
+        require(peaks.size() == 3 && std::abs(static_cast<float>(peaks[1]) - 0.75f) < 0.01f,
+                "three-frame waveform and decoded peak");
+    }
+}
 float render(ElectroBowAudioProcessor& p, float input, bool bypass = false) {
     juce::MidiBuffer midi;
     juce::AudioBuffer<float> b(2, 513);
@@ -71,7 +100,7 @@ float render(ElectroBowAudioProcessor& p, float input, bool bypass = false) {
                 const float v = b.getSample(c, i);
                 require(std::isfinite(v), "non-finite host output");
                 if (bypass && k > 1)
-                    require(v == (c == 0 ? input : -input), "bypass dry equality");
+                    require(juce::exactlyEqual(v, c == 0 ? input : -input), "bypass dry equality");
                 peak = std::max(peak, std::abs(v - (c == 0 ? input : -input)));
             }
     }
@@ -83,6 +112,7 @@ int exercise(const juce::File& directory, bool writeFixture) {
     const auto wav = directory.getChildFile(juce::String::fromUTF8("Guitare écho.wav"));
     const auto mp3 = directory.getChildFile("Stereo B.mp3");
     writeWave(wav, 3);
+    // Original one-second stereo sines at 220 and 330 Hz, encoded with LAME VBR quality 4.
     const auto source =
         juce::File(__FILE__).getSiblingFile("fixtures").getChildFile("granular-tones-vbr.mp3");
     require(source.copyFileTo(mp3), "copy original VBR MP3 fixture");
@@ -92,7 +122,7 @@ int exercise(const juce::File& directory, bool writeFixture) {
     p.prepareToPlay(48000, 127);
     require(p.getParameters().size() == 25 && p.getLatencySamples() == 0,
             "registered controls and latency");
-    require(render(p, 0.13f) == 0, "dry stereo passthrough before import");
+    require(juce::exactlyEqual(render(p, 0.13f), 0.0f), "dry stereo passthrough before import");
 
     p.sampleSlots().select(0, wav);
     p.sampleSlots().select(1, mp3);
@@ -126,6 +156,10 @@ int exercise(const juce::File& directory, bool writeFixture) {
                 "write host state fixture");
         return 0;
     }
+
+    checkShortWaveFormats(p, directory);
+    p.sampleSlots().select(0, wav);
+    waitFor(p, 0, "ready");
 
     // Reject invalid state as a unit, including a late/truncated reference field.
     p.setUiParameter("aPosition", 84.0f);

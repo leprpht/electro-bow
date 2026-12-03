@@ -27,6 +27,8 @@ bool reserveBytes(uint64_t bytes) {
 }
 
 struct Publication {
+    // Retired unpublished buffers can await the worker without allocating a queue node.
+    Publication* following = nullptr;
     EbSample* sample = nullptr;
     uint64_t bytes = 0;
     ~Publication() {
@@ -62,6 +64,8 @@ struct GranularSamples::Slot {
     std::atomic<uint64_t> generation{0};
     std::atomic<bool> stop{false};
     bool queued = false;
+    bool userSelection = false;
+    juce::LockingAsyncUpdater& notifyHost;
     SampleReference request, saved;
     juce::String name, error, status{"empty"};
     std::array<float, columns> peaks{};
@@ -71,17 +75,23 @@ struct GranularSamples::Slot {
     // A single producer publishes from under mutex. The callback never takes it.
     // Backpressure keeps a displaced handle alive until the worker collects it.
     std::atomic<Publication*> pending{nullptr}, retired{nullptr}, spare{nullptr};
+    Publication* discarded = nullptr; // guarded by mutex; destroyed on the worker
     uint64_t activeBytes = 0;
     std::thread worker;
 
-    Slot() : worker([this] { run(); }) {}
-    ~Slot() {
+    explicit Slot(juce::LockingAsyncUpdater& updater)
+        : notifyHost(updater), worker([this] { run(); }) {}
+    void finishWork() {
         {
             std::lock_guard lock(mutex);
             stop.store(true);
         }
         wake.notify_one();
-        worker.join();
+        if (worker.joinable())
+            worker.join();
+    }
+    ~Slot() {
+        finishWork();
         delete pending.exchange(nullptr);
         collect();
         // EbGranular owns the currently sounding handle until its destruction.
@@ -89,12 +99,25 @@ struct GranularSamples::Slot {
     }
 
     void collect() {
+        while (discarded != nullptr) {
+            auto* next = discarded->following;
+            delete discarded;
+            discarded = next;
+        }
         delete retired.exchange(nullptr);
         delete spare.exchange(nullptr);
     }
     void publish(std::unique_ptr<Publication> next) {
-        collect();
-        delete pending.exchange(next.release());
+        // Called by both the controller and worker. Unpublished sample storage
+        // is reclaimed by the worker even if clear/restore supersedes a load.
+        if (auto* previous = pending.exchange(next.release())) {
+            if (previous->sample == nullptr) {
+                delete previous;
+            } else {
+                previous->following = discarded;
+                discarded = previous;
+            }
+        }
     }
     void apply(EbGranular* engine, int index) noexcept {
         auto& returned = retired.load() == nullptr ? retired : spare;
@@ -117,13 +140,16 @@ struct GranularSamples::Slot {
             peaks.fill(0);
             ++revision;
         }
+        if (!restoring && !valid && saved.fingerprint.isNotEmpty())
+            ref.fingerprint = saved.fingerprint;
         request = std::move(ref);
-        queued = request.path.isNotEmpty();
+        queued = true;
+        userSelection = !restoring;
         if (!valid)
             name = request.path.replaceCharacter('\\', '/').fromLastOccurrenceOf("/", false, false);
         error.clear();
         progress = 0;
-        status = queued ? "loading" : "empty";
+        status = request.path.isNotEmpty() ? "loading" : "empty";
         wake.notify_one();
     }
     bool cancelled(uint64_t job) const {
@@ -134,6 +160,7 @@ struct GranularSamples::Slot {
         while (!stop.load()) {
             SampleReference ref;
             uint64_t job;
+            bool edited;
             {
                 std::unique_lock lock(mutex);
                 wake.wait_for(lock, std::chrono::milliseconds(100),
@@ -143,9 +170,16 @@ struct GranularSamples::Slot {
                     continue;
                 job = generation.load();
                 ref = request;
+                edited = userSelection;
                 queued = false;
             }
-            decode(ref, job);
+            if (ref.path.isEmpty())
+                continue;
+            try {
+                decode(ref, job, edited);
+            } catch (const std::bad_alloc&) {
+                fail(job, "Not enough memory to import this sample.");
+            }
         }
     }
 
@@ -158,7 +192,7 @@ struct GranularSamples::Slot {
         }
     }
 
-    void decode(const SampleReference& ref, uint64_t job) {
+    void decode(const SampleReference& ref, uint64_t job, bool edited) {
         const auto file = resolve(ref);
         if (!file.existsAsFile()) {
             fail(job, "File unavailable. Locate the sample to restore it.", true);
@@ -192,6 +226,13 @@ struct GranularSamples::Slot {
             for (int i = 0; i < count; ++i)
                 hash = (hash ^ block[static_cast<size_t>(i)]) * 1099511628211ull;
             position += count;
+            // Keep the UI responsive to disk-bound hashing of full recordings.
+            if (position == length || (position % (chunkSize * 16)) == 0) {
+                std::lock_guard lock(mutex);
+                if (!cancelled(job))
+                    progress = 0.15f * static_cast<float>(static_cast<double>(position) /
+                                                          static_cast<double>(length));
+            }
         }
         const auto fingerprint =
             juce::String::toHexString(static_cast<juce::int64>(hash)).paddedLeft('0', 16);
@@ -209,6 +250,12 @@ struct GranularSamples::Slot {
         if (!reader || reader->lengthInSamples <= 0 || !std::isfinite(reader->sampleRate) ||
             reader->sampleRate <= 0 || reader->numChannels < 1 || reader->numChannels > 2) {
             fail(job, "Could not decode a mono or stereo WAV or MP3.");
+            return;
+        }
+        // The JUCE PCM reader supports these widths in its sample-copy path.
+        const auto bits = reader->bitsPerSample;
+        if (bits != 8 && bits != 16 && bits != 24 && bits != 32) {
+            fail(job, "Unsupported sample bit depth. Use 8, 16, 24 or 32-bit WAV, or MP3.");
             return;
         }
         const int channels = static_cast<int>(reader->numChannels);
@@ -230,6 +277,7 @@ struct GranularSamples::Slot {
         std::array<float*, 2> planes{};
         for (int ch = 0; ch < channels; ++ch)
             planes[static_cast<size_t>(ch)] = eb_sample_channel(publication->sample, ch);
+        const int bins = static_cast<int>(std::min<juce::int64>(frames, columns));
         std::array<float, columns> overview{};
         for (juce::int64 offset = 0; offset < frames;) {
             if (cancelled(job))
@@ -242,7 +290,7 @@ struct GranularSamples::Slot {
                 return;
             }
             for (int i = 0; i < count; ++i) {
-                const auto bin = static_cast<size_t>((offset + i) * columns / frames);
+                const auto bin = static_cast<size_t>((offset + i) * bins / frames);
                 for (int ch = 0; ch < channels; ++ch) {
                     auto& sample = dest[static_cast<size_t>(ch)][i];
                     if (!std::isfinite(sample))
@@ -253,17 +301,18 @@ struct GranularSamples::Slot {
             offset += count;
             std::lock_guard lock(mutex);
             if (!cancelled(job))
-                progress =
-                    static_cast<float>(static_cast<double>(offset) / static_cast<double>(frames));
+                progress = 0.15f + 0.85f * static_cast<float>(static_cast<double>(offset) /
+                                                              static_cast<double>(frames));
             collect();
         }
         if (modified != file.getLastModificationTime() || length != file.getSize()) {
             fail(job, "File changed during import. Select it again.");
             return;
         }
-        std::lock_guard lock(mutex);
+        std::unique_lock lock(mutex);
         if (cancelled(job))
             return;
+        collect();
         publish(std::move(publication));
         saved = {file.getFullPathName(),
                  portablePath(file),
@@ -277,24 +326,30 @@ struct GranularSamples::Slot {
         status = "ready";
         progress = 1;
         valid = true;
+        lock.unlock();
+        // Hosts must be able to mark the document dirty even with the editor closed.
+        if (edited)
+            notifyHost.triggerAsyncUpdate();
     }
 };
 
-GranularSamples::GranularSamples() {
+GranularSamples::GranularSamples(std::function<void()> stateChanged)
+    : notifyHost(std::move(stateChanged)) {
     for (auto& slot : slots)
-        slot = std::make_unique<Slot>();
+        slot = std::make_unique<Slot>(notifyHost);
 }
-GranularSamples::~GranularSamples() = default;
+GranularSamples::~GranularSamples() {
+    // All state is still valid for listeners until the last worker and queued
+    // main-thread callback have finished, including destruction by non-GUI hosts.
+    for (auto& slot : slots)
+        slot->finishWork();
+    notifyHost.cancelPendingUpdate();
+}
 
 void GranularSamples::select(int index, const juce::File& file) {
     auto& slot = *slots.at(static_cast<size_t>(index));
     SampleReference ref;
     ref.path = file.getFullPathName();
-    {
-        std::lock_guard lock(slot.mutex);
-        if (!slot.valid && slot.saved.fingerprint.isNotEmpty())
-            ref.fingerprint = slot.saved.fingerprint;
-    }
     slot.schedule(ref, false);
 }
 void GranularSamples::restore(int index, const SampleReference& ref) {
@@ -302,6 +357,7 @@ void GranularSamples::restore(int index, const SampleReference& ref) {
 }
 void GranularSamples::clear(int index) {
     restore(index, {});
+    notifyHost.triggerAsyncUpdate();
 }
 void GranularSamples::cancel(int index) {
     auto& slot = *slots.at(static_cast<size_t>(index));
@@ -339,8 +395,8 @@ juce::var GranularSamples::waveform(int index, int revision) const {
     std::lock_guard lock(slot.mutex);
     juce::Array<juce::var> result;
     if (slot.valid && revision == slot.revision)
-        for (const auto peak : slot.peaks)
-            result.add(peak);
+        for (int i = 0; i < std::min<juce::int64>(columns, slot.saved.frames); ++i)
+            result.add(slot.peaks[static_cast<size_t>(i)]);
     return result;
 }
 void GranularSamples::applyPending(EbGranular* engine) noexcept {
