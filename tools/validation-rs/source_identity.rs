@@ -13,6 +13,7 @@ pub const INPUTS: &[&str] = &[
     "contracts",
     "../../rust/dsp/src",
     "../../rust/dsp/Cargo.toml",
+    "../../rust/dsp/build.rs",
     "native",
     "reference/acoustic.json",
     "reference/mu-bounds.json",
