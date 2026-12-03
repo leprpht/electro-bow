@@ -23,12 +23,13 @@ pub struct Engine {
     performance: Performance,
     pub frozen: Option<[f32; 3]>,
     pub restored: Option<[f32; 3]>,
+    fresh_anchor: bool,
     wet_limit: f32,
     recovery: f32,
 }
 impl Engine {
     pub fn new(rate: f64) -> Option<Self> {
-        if !(8000.0..=384000.).contains(&rate) {
+        if !(4000.0..=384000.).contains(&rate) {
             return None;
         }
         let mut engine = Self {
@@ -43,6 +44,7 @@ impl Engine {
             performance: Performance::default(),
             frozen: None,
             restored: None,
+            fresh_anchor: false,
             wet_limit: 1.,
             recovery: 0.,
         };
@@ -50,7 +52,7 @@ impl Engine {
         Some(engine)
     }
     pub fn prepare(&mut self, rate: f64) -> bool {
-        if !(8000.0..=384000.).contains(&rate) {
+        if !(4000.0..=384000.).contains(&rate) {
             return false;
         }
         self.rate = rate as f32;
@@ -87,6 +89,14 @@ impl Engine {
         }
         true
     }
+    /// A recalled state may request Freeze before it has ever been processed.
+    /// Its own position controls anchor that texture, even over a frozen preset.
+    pub fn clear_freeze(&mut self) {
+        self.frozen = None;
+        self.restored = None;
+        self.fresh_anchor = true;
+        self.until_tick = 0;
+    }
     fn control_tick(&mut self) {
         let dt = self.tick as f32 / self.rate;
         let smoothing = 1. - (-dt / 0.009).exp();
@@ -107,14 +117,23 @@ impl Engine {
             if self.frozen.is_none() {
                 self.frozen = Some([
                     self.performance.strength.max(0.55),
-                    self.layers[0].region(&p[9..17]),
-                    self.layers[1].region(&p[17..25]),
+                    if self.fresh_anchor {
+                        self.target[11] * 0.01
+                    } else {
+                        self.layers[0].region(&p[9..17])
+                    },
+                    if self.fresh_anchor {
+                        self.target[19] * 0.01
+                    } else {
+                        self.layers[1].region(&p[17..25])
+                    },
                 ]);
             }
         } else {
             self.frozen = None;
             self.restored = None;
         }
+        self.fresh_anchor = false;
         for (idx, layer) in self.layers.iter_mut().enumerate() {
             let slot = &p[(9 + 8 * idx)..(17 + 8 * idx)];
             let frozen = self.frozen.map(|c| (c[0], c[idx + 1]));

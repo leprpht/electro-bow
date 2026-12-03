@@ -77,6 +77,14 @@ pub unsafe extern "C" fn eb_granular_swap_sample(
         .map_or(ptr::null_mut(), Box::into_raw)
 }
 /// # Safety
+/// Supply null or an exclusively borrowed engine during preset application.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn eb_granular_clear_freeze(engine: *mut Engine) {
+    if let Some(e) = unsafe { engine.as_mut() } {
+        e.clear_freeze();
+    }
+}
+/// # Safety
 /// Pass a live serialized handle and three writable floats.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn eb_granular_get_freeze(engine: *const Engine, context: *mut f32) -> i32 {

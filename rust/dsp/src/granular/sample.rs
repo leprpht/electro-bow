@@ -13,7 +13,7 @@ pub struct Sample {
 }
 impl Sample {
     pub fn new(rate: f64, frames: u64, channels: i32) -> Option<Self> {
-        if !(8000.0..=384000.).contains(&rate) || !(1..=2).contains(&channels) || frames == 0 {
+        if !(4000.0..=384000.).contains(&rate) || !(1..=2).contains(&channels) || frames == 0 {
             return None;
         }
         let frames = usize::try_from(frames).ok()?;
@@ -50,11 +50,18 @@ impl Sample {
                 Some(band) => {
                     let phase = ((pos.fract() * PHASES as f64) as usize).min(PHASES - 1);
                     let first = i - (TAPS / 2 - 1);
-                    self.data[first..first + TAPS]
-                        .iter()
-                        .zip(&band[phase])
-                        .map(|(s, k)| s * k)
-                        .sum()
+                    // Independent lanes let the compiler vectorize the filter
+                    // without relaxing IEEE arithmetic for the entire engine.
+                    let mut sum = [0_f32; 4];
+                    for (samples, coefficients) in self.data[first..first + TAPS]
+                        .chunks_exact(4)
+                        .zip(band[phase].chunks_exact(4))
+                    {
+                        for i in 0..4 {
+                            sum[i] += samples[i] * coefficients[i];
+                        }
+                    }
+                    sum.into_iter().sum()
                 }
             };
             if value.is_finite() {

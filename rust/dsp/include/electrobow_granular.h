@@ -50,6 +50,8 @@ int32_t eb_granular_process(EbGranular*, float* const* in_out, int32_t channels,
 /* 3 normalized floats: generation strength, region A, region B. set stages a
    context for the next processing call with Freeze on. Grain ages regenerate.
    Get returns 1 only when a valid frozen context is available. */
+/* A preset without captured context takes fresh anchors from its own positions. */
+void eb_granular_clear_freeze(EbGranular*);
 int32_t eb_granular_get_freeze(const EbGranular*, float context[3]);
 int32_t eb_granular_set_freeze(EbGranular*, const float context[3]);
 

@@ -32,6 +32,8 @@ pub struct Layer {
     fade: f32,
     fade_step: f32,
     level: f32,
+    level_target: f32,
+    level_step: f32,
     tail_decay: f32,
     cadence: f32,
     origin: f32,
@@ -61,6 +63,8 @@ impl Layer {
             fade: 0.,
             fade_step: 0.,
             level: 0.,
+            level_target: 0.,
+            level_step: 0.,
             tail_decay: 1.,
             cadence: 0.,
             origin: 0.,
@@ -135,7 +139,8 @@ impl Layer {
             self.intensity = 0.;
         }
         self.cadence = slot[1] * self.intensity / rate;
-        self.level = slot[7] * 0.01;
+        self.level_target = slot[7] * 0.01;
+        self.level_step = (self.level_target - self.level) / (dt * rate).round().max(1.);
         self.tail_decay = (-4.605 / (global[3] * 0.001 * rate)).exp();
         // Drift is measured in wall time, independent of cadence. Freeze holds
         // the region; Texture still varies starts locally around that anchor.
@@ -239,6 +244,12 @@ impl Layer {
                 }
             }
         }
+        // Interpolate gain between control ticks to eliminate millisecond stair steps.
+        self.level = if self.level_step >= 0. {
+            (self.level + self.level_step).min(self.level_target)
+        } else {
+            (self.level + self.level_step).max(self.level_target)
+        };
         let gain = 0.56 * self.level / (1. + 0.65 * weights);
         let blend = self.fade * self.fade * (3. - 2. * self.fade);
         for (ch, s) in wet.iter_mut().enumerate() {
@@ -247,5 +258,11 @@ impl Layer {
         self.fade = (self.fade - self.fade_step).max(0.);
         self.last = wet;
         wet
+    }
+}
+#[cfg(test)]
+impl Layer {
+    pub fn active(&self) -> usize {
+        self.count
     }
 }
