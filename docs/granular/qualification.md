@@ -29,6 +29,8 @@ Peak process RSS was approximately 214 MiB in a separate run of the same long-so
 cargo test --release --test granular_timing --locked --offline -- --ignored --nocapture
 ```
 
+A separate native macOS run timed 1,440 calls to the 96 kHz, 64-frame processor while both loader threads replaced their samples. Each of 40 cycles reopened two 93-second mono WAVs at 32 kHz. Freeze was active and both slots were set to maximum density, grain size and overlap. The median callback took 4.0 µs, p99 took 21.7 µs, and the maximum was 95.4 µs. Every measured callback finished inside the 667 µs block budget. Grains fade and rebuild during replacement, so this workload exercises publication and decoder contention at a different grain occupancy than the sustained-density benchmark.
+
 The packaged host subtracts the dry track to measure the added sample signal. RMS amplitudes for the four recorded DI excerpts were 0.00946 for palm muting, 0.01715 for bends, 0.01668 for vibrato and 0.03087 for low E. It writes the audible stereo renders in `granular-fixture/` under the selected native build directory. Source credits are in `tools/validation/fixtures/acoustic/ATTRIBUTION.md`.
 
 Ardour 9.0 on Linux ARM64 exported two seconds at 48 kHz after restoring its saved track and automation. With a silent input the empty-slot control export measured zero RMS. Its frozen two-source session measured 0.03967 left and 0.03945 right. This run used Ubuntu 26.04, GTK 3.24.52 and WebKitGTK 2.52.6. The DAW run was an offline session test.

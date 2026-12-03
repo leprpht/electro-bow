@@ -15,6 +15,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A reference-derived offline editor with 24 rotary controls, host gestures and keyboard adjustment. The Rust, JUCE and TypeScript layers share the parameter schema.
 - Packaged VST3 render and recall tests, native editor coverage on Linux under Xvfb, and platform-specific release archives.
 
+### Qualification
+
+- The packaged VST3 rendered recorded guitar and restored a frozen session. Linux Ardour also recalled automation and exported audio. A musician’s listening pass and live-guitar evaluation are pending.
+- The universal macOS bundle is ad-hoc signed. Apple notarization and commercial DAW testing on macOS and Windows are pending.
+
 ## [1.7.2] - 2026-12-01
 
 ### Changed
