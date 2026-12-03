@@ -54,8 +54,10 @@ impl Sample {
                     // without relaxing IEEE arithmetic for the entire engine.
                     let mut sum = [0_f32; 4];
                     for (samples, coefficients) in self.data[first..first + TAPS]
-                        .chunks_exact(4)
-                        .zip(band[phase].chunks_exact(4))
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .zip(band[phase].as_chunks::<4>().0)
                     {
                         for i in 0..4 {
                             sum[i] += samples[i] * coefficients[i];

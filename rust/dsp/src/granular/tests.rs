@@ -446,3 +446,25 @@ fn restored_freeze_without_a_snapshot_captures_the_new_presets_positions() {
     assert_ne!(ctx, old);
     assert!((ctx[1] - 0.05).abs() < 0.0001 && (ctx[2] - 0.99).abs() < 0.0001);
 }
+
+#[test]
+fn replacing_a_sounding_sample_crossfades_before_deferred_reclamation() {
+    let mut p = frozen();
+    p[9] = 200.;
+    p[10] = 50.;
+    p[13] = 100.;
+    let mut e = setup(48000., Some(constant(48000., 1., 1)), &p);
+    e.restored = Some([1., 0.4, 0.6]);
+    let before = process(&mut e, 48000, 0.);
+    let last = *before.last().unwrap();
+    let mut next = constant(44100., 1., 1);
+    next.channel_mut(0).unwrap().fill(-0.75);
+    let old = e.swap(0, Some(next)).unwrap();
+    assert_eq!(old.frames, 48000);
+    drop(old);
+    let after = process(&mut e, 24000, 0.);
+    assert_eq!(last, after[0]);
+    assert!(last > 0.1);
+    assert!(after[..512].windows(2).all(|s| (s[1] - s[0]).abs() < 0.005));
+    assert!(after[18000..].iter().all(|s| *s < -0.02));
+}
