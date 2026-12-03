@@ -95,7 +95,7 @@ jobs:
           )
           sudo apt-get "${apt_options[@]}" update
           sudo env DEBIAN_FRONTEND=noninteractive apt-get "${apt_options[@]}" install --yes --no-install-recommends \
-            ardour xvfb xauth dbus-x11 \
+            ardour xvfb xauth dbus-x11 zenity xdotool xclip \
             ccache \
             libasound2-dev \
             libcurl4-openssl-dev \
@@ -192,6 +192,15 @@ jobs:
           runner=()
           if [[ "$RUNNER_OS" == Linux ]]; then runner=(xvfb-run -a dbus-run-session --); fi
           "${runner[@]}" ctest --test-dir build --build-config Release --verbose --timeout 180 --no-tests=error
+
+      - name: Import both samples through GTK file dialogs
+        if: runner.os == 'Linux'
+        run: python3 tools/ci/file_dialog_smoke.py build/ElectroBowEditorSmokeTests
+
+      - name: Import both samples through Windows file dialogs
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: tools/ci/windows_file_dialogs.ps1 -Editor build/Release/ElectroBowEditorSmokeTests.exe
 
       - name: Recall host automation and export audio in Ardour
         if: runner.os == 'Linux'

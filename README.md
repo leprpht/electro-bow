@@ -2,6 +2,8 @@
 
 ElectroBow Granular is a VST3 audio effect by Unholy People. Insert it on a mono or stereo guitar track. Select **Sample A** or **Sample B** to import a WAV or MP3, then play. Each slot produces its own cloud of overlapping grains at the original sample pitch. The direct guitar passes through at unity with zero reported latency. Empty slots are silent.
 
+![ElectroBow Granular with two user-loaded waveforms and Freeze engaged](docs/granular/editor.png)
+
 **Freeze** captures generation strength and the two current source regions. Once engaged, Freeze can sound with the guitar silent. Size, density, overlap, texture and level continue to shape it. Position and drift take effect again when Freeze is released. The DAW must keep processing the effect for its tail to play.
 
 ## Playing the controls
@@ -51,7 +53,7 @@ python3 tools/ci/package_granular.py macos --build-dir build/universal
 ```bat
 rem Windows command prompt
 setup.bat
-python build.py --config Release --build-dir build/granular-release --cmake-arg JUCE_WEBVIEW2_PACKAGE_LOCATION=%WEBVIEW2_PACKAGE_LOCATION%
+python build.py --config Release --build-dir build/granular-release --cmake-arg "JUCE_WEBVIEW2_PACKAGE_LOCATION=%WEBVIEW2_PACKAGE_LOCATION%"
 python run_tests.py --build-dir build/granular-release --no-build
 ```
 
@@ -74,6 +76,8 @@ ctest --test-dir build/granular-release -C Release --output-on-failure
 ```
 
 On headless Linux prefix the CTest command with `xvfb-run -a dbus-run-session --`. CTest covers the preserved bowed regressions, granular processor and sample loader, native editor open/reopen, and a separate VST3 host. The host restores a two-sample frozen session and writes 24-bit audition WAVs into the build directory's `granular-fixture/`. The unprocessed guitar recordings and their credits are in [the fixture directory](tools/validation/fixtures/acoustic/ATTRIBUTION.md).
+
+The [qualification record](docs/granular/qualification.md) includes timing, memory, recorded-guitar and DAW results.
 
 ## Architecture and dependencies
 

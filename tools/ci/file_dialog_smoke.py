@@ -75,7 +75,6 @@ if __name__ == "__main__":
         with tempfile.TemporaryDirectory(prefix="electrobow-picker-") as tmp:
             env = dict(
                 os.environ,
-                HOME=tmp,
                 XDG_CONFIG_HOME=f"{tmp}/config",
                 XDG_CACHE_HOME=f"{tmp}/cache",
                 XDG_DATA_HOME=f"{tmp}/data",
