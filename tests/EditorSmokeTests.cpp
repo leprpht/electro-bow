@@ -18,6 +18,7 @@ class EditorSmokeTests final : public juce::JUCEApplication,
 
     void initialise(const juce::String& args) override {
         driveFileDialogs = args.trim() == "--file-dialogs";
+        std::cout << "Native picker mode: " << (driveFileDialogs ? "on" : "off") << std::endl;
         processor = std::make_unique<ElectroBowAudioProcessor>();
         processor->addListener(this);
         if (!driveFileDialogs)
@@ -221,6 +222,11 @@ class EditorSmokeTests final : public juce::JUCEApplication,
                             expectedValue + R"JS() < 0.001;
                 return {
                     ready,
+                    driveFileDialogs,
+                    fileControls: Array.from(document.querySelectorAll('.file-name'), item => ({
+                        text: item.textContent, label: item.parentElement?.getAttribute('aria-label'),
+                        requested: item.parentElement?.dataset.chooserRequested
+                    })),
                     url: location.href,
                     documentState: document.readyState,
                     html: document.documentElement.outerHTML.slice(0, 1200),

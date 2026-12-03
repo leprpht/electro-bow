@@ -178,8 +178,19 @@ void ElectroBowAudioProcessorEditor::chooseSample(int slot) {
     auto& chooser = choosers[static_cast<size_t>(slot)];
     if (chooser != nullptr)
         return;
+    // Give the shell a concrete initial folder even on systems without a Desktop folder.
+    // Replacing or locating a sample starts beside the previous recording when possible.
+    auto directory = juce::File::getSpecialLocation(juce::File::userHomeDirectory);
+    const auto path = processorRef.sampleSlots().reference(slot).path;
+    if (juce::File::isAbsolutePath(path)) {
+        const auto previous = juce::File(path).getParentDirectory();
+        if (previous.isDirectory())
+            directory = previous;
+    }
+    if (!directory.isDirectory())
+        directory = juce::File::getSpecialLocation(juce::File::tempDirectory);
     chooser = std::make_unique<juce::FileChooser>(slot == 0 ? "Load Sample A" : "Load Sample B",
-                                                  juce::File(), "*.wav;*.mp3", true, false, this);
+                                                  directory, "*.wav;*.mp3", true, false, this);
     chooser->launchAsync(juce::FileBrowserComponent::openMode |
                              juce::FileBrowserComponent::canSelectFiles,
                          [weak = juce::Component::SafePointer<ElectroBowAudioProcessorEditor>(this),
