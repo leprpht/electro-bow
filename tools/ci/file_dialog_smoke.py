@@ -1,12 +1,13 @@
 """Drive the production GTK file picker under a private Xvfb display.
 
-Run on Linux with xvfb-run, dbus-run-session, xdotool, xclip and zenity installed:
+Run on Linux with xvfb-run, dbus-run-session, xdotool and zenity installed:
     python3 tools/ci/file_dialog_smoke.py build/ElectroBowEditorSmokeTests
 """
 
 import math
 import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
@@ -30,22 +31,36 @@ def accept_file(editor, slot, path):
         raise RuntimeError(f"Native picker for Sample {slot} did not open")
 
     # Target only the matching picker window on the X server this script started.
-    def send(*arguments):
-        subprocess.run(["xdotool", *arguments], check=True)
+    def visible():
+        matches = subprocess.run(
+            ["xdotool", "search", "--onlyvisible", "--name", title], capture_output=True, text=True
+        )
+        return window in matches.stdout.splitlines()
 
-    send("windowfocus", "--sync", window)
-    send("key", "--window", window, "ctrl+l")
-    time.sleep(0.25)
-    # Paste as one edit. Typing characters individually races GTK's path autocompletion.
-    subprocess.run(["xclip", "-selection", "clipboard"], input=str(path), text=True, check=True)
-    send("key", "--window", window, "ctrl+a", "ctrl+v")
-    time.sleep(0.3)
-    send("key", "--window", window, "Return")
-    print(f"Selected {path.name} in Sample {slot}", flush=True)
+    subprocess.run(["xdotool", "windowfocus", "--sync", window], check=True)
+    # The fresh test home contains exactly two files, sorted by name. Activate
+    # their rows rather than pasting a path into GTK's asynchronous location entry.
+    # A mapped chooser can precede its populated list; retry on the same window.
+    for _ in range(10):
+        time.sleep(0.3)
+        if not visible():
+            break
+        # A picker may close during the Return key-down, before xdotool sends
+        # key-up. The editor subsequently verifies the filename and audio.
+        result = subprocess.run(
+            ["xdotool", "key", "--window", window, "Home" if slot == "A" else "End", "Return"],
+            capture_output=True, text=True,
+        )
+        if result.returncode and visible():
+            raise RuntimeError(f"Unable to drive the {slot} picker: {result.stderr}")
+    if visible():
+        raise RuntimeError(f"Native picker did not accept {path.name}")
+    print(f"Submitted {path.name} in Sample {slot}", flush=True)
 
 
 def drive(executable, directory):
-    wav = directory / "Picker B.wav"
+    fixture_home = directory / "chooser-home"
+    wav = fixture_home / "Picker B.wav"
     with wave.open(str(wav), "wb") as stream:
         stream.setparams((1, 2, 32000, 32000, "NONE", "not compressed"))
         # Four articulated notes provide a recognisable non-flat waveform.
@@ -56,7 +71,8 @@ def drive(executable, directory):
             tone = math.sin(phase * (0.036 + 0.009 * note))
             pcm.extend(struct.pack("<h", round((10000 + note * 2000) * envelope * tone)))
         stream.writeframes(pcm)
-    mp3 = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "granular-tones-vbr.mp3"
+    mp3 = fixture_home / "granular-tones-vbr.mp3"
+    shutil.copyfile(Path(__file__).resolve().parents[2] / "tests" / "fixtures" / mp3.name, mp3)
     with subprocess.Popen([executable, "--file-dialogs"]) as editor:
         try:
             accept_file(editor, "A", mp3)
@@ -73,8 +89,11 @@ if __name__ == "__main__":
         drive(Path(sys.argv[1]), Path(sys.argv[3]))
     elif len(sys.argv) == 2:
         with tempfile.TemporaryDirectory(prefix="electrobow-picker-") as tmp:
+            fixture_home = Path(tmp) / "chooser-home"
+            fixture_home.mkdir()
             env = dict(
                 os.environ,
+                HOME=str(fixture_home),
                 XDG_CONFIG_HOME=f"{tmp}/config",
                 XDG_CACHE_HOME=f"{tmp}/cache",
                 XDG_DATA_HOME=f"{tmp}/data",
