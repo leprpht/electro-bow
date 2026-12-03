@@ -83,4 +83,4 @@ echo "Enabling repository Git hooks (pre-commit and pre-push)..."
 python3 "$project_dir/tools/install_hooks.py"
 
 echo "Setup complete. JUCE: $juce_dir"
-echo "Run './build.py \"$juce_dir\"' to configure and build the plugin."
+echo "Run python3 build.py --build-dir build/granular-release to build the VST3."

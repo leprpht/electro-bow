@@ -48,6 +48,8 @@ if(WIN32)
 endif()
 file(GLOB_RECURSE _rust_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/rust/dsp/src/*.rs")
 set(_rust_inputs ${_rust_sources}
+    "${PROJECT_SOURCE_DIR}/rust/dsp/build.rs"
+    "${PROJECT_SOURCE_DIR}/rust/dsp/src/granular/parameters.tsv"
     "${PROJECT_SOURCE_DIR}/Cargo.toml"
     "${PROJECT_SOURCE_DIR}/Cargo.lock"
     "${PROJECT_SOURCE_DIR}/rust/dsp/Cargo.toml"

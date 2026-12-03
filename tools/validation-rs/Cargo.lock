@@ -152,7 +152,7 @@ dependencies = [
 
 [[package]]
 name = "electrobow-dsp"
-version = "1.7.2"
+version = "2.0.0"
 
 [[package]]
 name = "electrobow-validation"
