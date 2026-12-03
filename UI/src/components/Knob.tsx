@@ -1,131 +1,120 @@
 import { useId, useRef, useState } from "react";
 import type { PointerEvent } from "react";
-import { plate, sweep } from "../styles/theme";
+import { parameterInfo, type ParameterId } from "../types";
 import * as styles from "../styles/knob.css";
 
-export type DialPosition = { x: number; y: number; diameter: number };
-type KnobProps = {
-  label: string;
+export type ControlProps = {
   value: number;
-  position: DialPosition;
-  scale?: { toPosition: (value: number) => number; fromPosition: (position: number) => number };
-  max?: number;
-  step?: number;
-  defaultValue?: number;
-  description: string;
-  format?: (value: number) => string;
-  onChange?: (value: number) => void;
-  onGestureChange?: (active: boolean) => void;
+  onChange: (id: ParameterId, value: number) => void;
+  onGesture: (id: ParameterId, active: boolean) => void;
 };
-
-const percent = (value: number) => `${Math.round(value * 100)}%`;
+type KnobProps = ControlProps & {
+  id: ParameterId;
+  label: string;
+  accessibleLabel?: string;
+  description: string;
+};
+const marks = Array.from({ length: 11 }, (_, i) => (i - 5) * 25.4);
 export function Knob({
+  id,
   label,
+  accessibleLabel = label,
   value,
-  position: { x, y, diameter },
-  scale,
-  max = 1,
-  step = 0.001,
-  defaultValue = 0.5,
   description,
-  format = percent,
   onChange,
-  onGestureChange,
+  onGesture,
 }: KnobProps) {
-  const id = useId();
-  const drag = useRef<{ pointerId: number; y: number; value: number } | null>(null);
+  const hint = useId();
+  const drag = useRef<{ pointerId: number; y: number; fraction: number } | null>(null);
   const [dragging, setDragging] = useState(false);
-  const boundedValue = Math.min(max, Math.max(0, value));
-  const fraction = scale ? scale.toPosition(boundedValue) : boundedValue / max;
-  const angle = (fraction - 0.5) * sweep;
-
-  function change(nextValue: number) {
-    const rounded = Math.round(nextValue / step) * step;
-    onChange?.(Number(Math.min(max, Math.max(0, rounded)).toFixed(6)));
+  const spec = parameterInfo[id];
+  const span = spec.maximum - spec.minimum;
+  const step = spec.unit === "ms" ? 1 : 0.1;
+  const fraction = ((value - spec.minimum) / span) ** spec.skew;
+  const formatted =
+    spec.unit === "Hz"
+      ? `${Number(value.toFixed(1))} grains/s`
+      : spec.unit === "%"
+        ? `${Number(value.toFixed(1))}%`
+        : `${Math.round(value)} ms`;
+  function atomicChange(next: number) {
+    onGesture(id, true);
+    onChange(id, next);
+    onGesture(id, false);
   }
-
   function startDrag(event: PointerEvent<HTMLInputElement>) {
     if (event.button !== 0 || drag.current) return;
     event.preventDefault();
     event.currentTarget.focus();
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { pointerId: event.pointerId, y: event.clientY, value: fraction };
+    drag.current = { pointerId: event.pointerId, y: event.clientY, fraction };
     setDragging(true);
-    onGestureChange?.(true);
+    onGesture(id, true);
   }
-
   function moveDrag(event: PointerEvent<HTMLInputElement>) {
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId) return;
-    const sensitivity = 1 / (event.shiftKey ? 1800 : 180);
-    current.value = Math.min(
+    current.fraction = Math.min(
       1,
-      Math.max(0, current.value + (current.y - event.clientY) * sensitivity),
+      Math.max(0, current.fraction + (current.y - event.clientY) / (event.shiftKey ? 1800 : 180)),
     );
     current.y = event.clientY;
-    change(scale ? scale.fromPosition(current.value) : current.value * max);
+    const steps = Math.round((current.fraction ** (1 / spec.skew) * span) / step);
+    onChange(id, Math.min(spec.maximum, Number((spec.minimum + steps * step).toFixed(4))));
   }
-
   function endDrag(event: PointerEvent<HTMLInputElement>) {
     if (drag.current?.pointerId !== event.pointerId) return;
     drag.current = null;
     setDragging(false);
-    onGestureChange?.(false);
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+    onGesture(id, false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId);
-    }
   }
-
   return (
-    <div
-      className={styles.control}
-      style={{
-        left: `${(100 * x) / plate.width}%`,
-        top: `${(100 * y) / plate.height}%`,
-        width: `${(100 * diameter) / plate.width}%`,
-      }}
-      data-dragging={dragging || undefined}
-      title={description}
-    >
+    <div className={styles.control} data-dragging={dragging || undefined} title={description}>
+      <label htmlFor={id} className={styles.label}>
+        {label}
+      </label>
       <div className={styles.dial}>
+        {marks.map((angle) => (
+          <i
+            key={angle}
+            className={styles.tick}
+            aria-hidden="true"
+            style={{ transform: `rotate(${angle}deg)` }}
+          />
+        ))}
         <div
           className={styles.rotor}
           aria-hidden="true"
-          style={{
-            // Register the rotating face to the same pixels as the fixed engraving.
-            backgroundSize: `${(100 * plate.width) / diameter}% ${(100 * plate.height) / diameter}%`,
-            backgroundPosition: `${(100 * (x - diameter / 2)) / (plate.width - diameter)}% ${(100 * (y - diameter / 2)) / (plate.height - diameter)}%`,
-            transform: `rotate(${angle}deg)`,
-          }}
+          style={{ transform: `rotate(${(fraction - 0.5) * 254}deg)` }}
         />
         <input
           id={id}
           type="range"
           className={styles.input}
-          aria-label={label}
-          aria-describedby={`${id}-description`}
-          aria-valuetext={format(boundedValue)}
-          min={0}
-          max={max}
+          data-parameter={id}
+          aria-label={accessibleLabel}
+          aria-describedby={hint}
+          aria-valuetext={formatted}
+          min={spec.minimum}
+          max={spec.maximum}
           step={step}
-          value={boundedValue}
-          onChange={(event) => change(Number(event.target.value))}
+          value={value}
+          onChange={(event) => atomicChange(Number(event.target.value))}
           onPointerDown={startDrag}
           onPointerMove={moveDrag}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
           onLostPointerCapture={endDrag}
-          onDoubleClick={() => change(defaultValue)}
+          onDoubleClick={() => atomicChange(spec.initial)}
         />
       </div>
       <output className={styles.value} htmlFor={id} aria-hidden="true">
-        {format(boundedValue)}
+        {formatted}
       </output>
-      <span id={`${id}-description`} className="sr-only">
-        {description}
-        {
-          " Drag up or down. Hold Shift for fine adjustment. Use arrow keys to adjust or double-click to reset."
-        }
+      <span id={hint} className="sr-only">
+        {description} Drag vertically. Hold Shift for fine adjustment. Double-click to reset.
       </span>
     </div>
   );

@@ -1,87 +1,98 @@
 import { InstrumentPanel } from "./components/InstrumentPanel";
-import { Knob, type DialPosition } from "./components/Knob";
-import { defaultState, type ParameterId } from "./types";
+import { Knob } from "./components/Knob";
+import { SampleSlot } from "./components/SampleSlot";
+import {
+  globalIds,
+  performanceIds,
+  parameterInfo,
+  slotControls,
+  slotId,
+  type ParameterId,
+} from "./types";
 import { usePluginState } from "./hooks/usePluginState";
 
-type FaceplateDial = {
-  id: ParameterId;
-  label: string;
-  description: string;
-  position: DialPosition;
+const help: Record<string, string> = {
+  gAttack: "Rise time of granular activity after a guitar attack.",
+  gSustain: "Maintained generation intensity while playing.",
+  gRelease: "Time for new grain generation to subside after playing.",
+  gTail: "Decay time of existing grains.",
+  gSensitivity: "Sensitivity to incoming guitar activity.",
+  gAttackResponse: "Strength of the response to pick transients.",
+  gDynamics: "Influence of playing level on granular activity.",
+  gPersistence: "Time to hold activity before release begins.",
+  GrainSize: "Duration of each grain.",
+  Density: "Base number of grain events per second.",
+  Position: "Starting region in the sample.",
+  Drift: "Movement around the selected region.",
+  Overlap: "Amount of overlap between grain layers.",
+  Texture: "Variation in granular activity.",
+  Release: "Release of new grains for this sample.",
+  Level: "Output level of this sample.",
 };
-
-const dials: FaceplateDial[] = [
-  {
-    id: "attackMs",
-    label: "Attack",
-    description: "Set how gradually each frequency band swells after a pick.",
-    position: { x: 235, y: 323, diameter: 156 },
-  },
-  {
-    id: "bowCharacter",
-    label: "Bow Character",
-    description: "Blend in longer sustain and bow coloration.",
-    position: { x: 649, y: 324, diameter: 156 },
-  },
-  {
-    id: "out",
-    label: "Out",
-    description: "Set output level. Noon is unity gain.",
-    position: { x: 1053, y: 323, diameter: 156 },
-  },
-  {
-    id: "noise",
-    label: "Noise",
-    description: "Bring out string detail and bow-hair texture.",
-    position: { x: 424, y: 582, diameter: 144 },
-  },
-  {
-    id: "saturation",
-    label: "Saturation",
-    description: "Round the low and low-mid string vibrations.",
-    position: { x: 652, y: 582, diameter: 144 },
-  },
-  {
-    id: "spectralMovement",
-    label: "Spectral Movement",
-    description: "Set how strongly the tone responds to changes in string brightness.",
-    position: { x: 880, y: 582, diameter: 144 },
-  },
-];
-
-// The faceplate gives short swells more travel while preserving the host's 0–500 ms range.
-// 0, 50 and 500 ms fall at the start, middle and end of the dial.
-const attackScale = {
-  toPosition: (ms: number) => Math.log1p(ms / 6.25) / Math.log(81),
-  fromPosition: (position: number) => 6.25 * (81 ** position - 1),
-};
-const milliseconds = (ms: number) => `${Math.round(ms)} ms`;
-const decibels = (out: number) =>
-  out === 0 ? "−∞ dB" : `${(20 * Math.log10(2 * out)).toFixed(1)} dB`;
-
 function App() {
   const { state, connected, setParameter, setGesture } = usePluginState();
+  const frozen = state.parameters.gFreeze >= 0.5;
+  function knob(id: ParameterId, label: string, hint: string, accessibleLabel?: string) {
+    return (
+      <Knob
+        key={id}
+        id={id}
+        label={label}
+        description={help[hint]}
+        accessibleLabel={accessibleLabel}
+        value={state.parameters[id]}
+        onChange={setParameter}
+        onGesture={setGesture}
+      />
+    );
+  }
   return (
     <InstrumentPanel>
-      {dials.map(({ id, ...dial }) => (
-        <Knob
-          key={id}
-          {...dial}
-          value={state.parameters[id]}
-          defaultValue={defaultState.parameters[id]}
-          max={id === "attackMs" ? 500 : 1}
-          step={id === "attackMs" ? 1 : 0.001}
-          scale={id === "attackMs" ? attackScale : undefined}
-          format={id === "attackMs" ? milliseconds : id === "out" ? decibels : undefined}
-          onChange={(value) => setParameter(id, value)}
-          onGestureChange={(active) => setGesture(id, active)}
-        />
-      ))}
-      <p className="sr-only" role="status">
+      <section className="global-dials" aria-label="Global envelope">
+        {globalIds.map((id) => knob(id, parameterInfo[id].name, id))}
+        <button
+          className="freeze"
+          type="button"
+          data-parameter="gFreeze"
+          role="switch"
+          aria-label="Freeze"
+          aria-checked={frozen}
+          title="Sustain granular activity independently of the guitar"
+          onClick={() => {
+            setGesture("gFreeze", true);
+            setParameter("gFreeze", frozen ? 0 : 1);
+            setGesture("gFreeze", false);
+          }}
+        >
+          <span>Freeze</span>
+          <i className="lever" aria-hidden="true" />
+          <strong>{frozen ? "On" : "Off"}</strong>
+        </button>
+      </section>
+      <div className="slots">
+        {([0, 1] as const).map((slot) => (
+          <SampleSlot
+            key={slot}
+            slot={slot}
+            sample={state.samples[slot]}
+            connected={connected}
+            position={state.parameters[slotId(slot, "Position")]}
+          >
+            {slotControls.map((control) => {
+              const id = slotId(slot, control);
+              const label = parameterInfo[id].name.slice(2);
+              return knob(id, label, control, `Sample ${slot === 0 ? "A" : "B"} ${label}`);
+            })}
+          </SampleSlot>
+        ))}
+      </div>
+      <section className="performance-dials" aria-label="Guitar response">
+        {performanceIds.map((id) => knob(id, parameterInfo[id].name, id))}
+      </section>
+      <span className="sr-only" role="status" data-connection>
         {connected ? "Connected" : "Preview"}
-      </p>
+      </span>
     </InstrumentPanel>
   );
 }
-
 export default App;
