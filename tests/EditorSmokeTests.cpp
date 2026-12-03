@@ -16,12 +16,14 @@ class EditorSmokeTests final : public juce::JUCEApplication,
         return "1.0";
     }
 
-    void initialise(const juce::String&) override {
+    void initialise(const juce::String& args) override {
+        driveFileDialogs = args.trim() == "--file-dialogs";
         processor = std::make_unique<ElectroBowAudioProcessor>();
         processor->addListener(this);
-        processor->sampleSlots().select(
-            0,
-            juce::File(__FILE__).getSiblingFile("fixtures").getChildFile("granular-tones-vbr.mp3"));
+        if (!driveFileDialogs)
+            processor->sampleSlots().select(0, juce::File(__FILE__)
+                                                   .getSiblingFile("fixtures")
+                                                   .getChildFile("granular-tones-vbr.mp3"));
         openEditor();
         startTimer(100);
     }
@@ -71,7 +73,7 @@ class EditorSmokeTests final : public juce::JUCEApplication,
 #if JUCE_WINDOWS
         deadline = openedAt + 60000.0;
 #else
-        deadline = openedAt + 20000.0;
+        deadline = openedAt + (driveFileDialogs ? 60000.0 : 20000.0);
 #endif
     }
 
@@ -97,6 +99,28 @@ class EditorSmokeTests final : public juce::JUCEApplication,
                                          {"bTexture", 52},        {"gSensitivity", 64}};
     double editValue(const KnobEdit& edit) const {
         return completedLoads == 0 ? edit.value : edit.value * 0.5;
+    }
+
+    bool importedSlotsRender() {
+        processor->prepareToPlay(48000, 256);
+        processor->setUiParameter("gFreeze", 1.0f);
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<float> audio(2, 256);
+        for (int slot = 0; slot < 2; ++slot) {
+            processor->setUiParameter("aLevel", slot == 0 ? 100.0f : 0.0f);
+            processor->setUiParameter("bLevel", slot == 1 ? 100.0f : 0.0f);
+            processor->reset();
+            float peak = 0;
+            for (int block = 0; block < 120; ++block) {
+                audio.clear();
+                processor->processBlock(audio, midi);
+                if (block > 40)
+                    peak = std::max(peak, audio.getMagnitude(0, 0, 256));
+            }
+            if (!(peak > 0.001f))
+                return false;
+        }
+        return true;
     }
 
     void timerCallback() override {
@@ -142,7 +166,10 @@ class EditorSmokeTests final : public juce::JUCEApplication,
             }
 
             if (++completedLoads == 2) {
-                finish(true);
+                const bool audible = !driveFileDialogs || importedSlotsRender();
+                if (!audible)
+                    lastResult = "A selected sample did not render in isolation";
+                finish(audible);
             } else {
                 editor.reset();
                 openEditor();
@@ -160,13 +187,24 @@ class EditorSmokeTests final : public juce::JUCEApplication,
 
         evaluationPending = true;
         const auto expectedValue = completedLoads == 0 ? "73" : "29";
-        const auto script = juce::String(R"JS(
-            (() => {
+        const auto script = juce::String("(() => { const driveFileDialogs = ") +
+                            (driveFileDialogs ? "true;" : "false;") + R"JS(
                 const shell = document.querySelector('.app-shell');
                 const character = document.querySelector('input[data-parameter="gSensitivity"]');
                 const waveform = document.querySelector('[data-slot="0"] svg path')?.getAttribute('d');
                 const realPeak = Number(waveform?.split(' ')[2]);
-                const ready = !!shell && !!character
+                if (driveFileDialogs && document.querySelector('[data-connection]')?.textContent === 'Connected') {
+                    const load = document.querySelector('[aria-label="Load Sample A"]:enabled')
+                        || (waveform && document.querySelector('[aria-label="Load Sample B"]:enabled'));
+                    if (load && !load.dataset.chooserRequested) {
+                        load.dataset.chooserRequested = '1';
+                        load.click();
+                    }
+                }
+                const ready = (!driveFileDialogs ||
+                    (document.querySelector('[data-slot="1"] .file-name')?.textContent === 'Picker B.wav'
+                    && document.querySelector('[data-slot="1"] svg path')?.getAttribute('d')?.length > 100))
+                    && !!shell && !!character
                     && document.querySelectorAll('input[type="range"]').length === 24
                     && document.querySelectorAll('input[type="range"]:enabled').length === 24
                     && document.querySelector('[data-parameter="gFreeze"][role="switch"]')
@@ -179,7 +217,7 @@ class EditorSmokeTests final : public juce::JUCEApplication,
                     && document.documentElement.scrollHeight <= window.innerHeight
                     && document.querySelector('[data-connection]')?.textContent === "Connected"
                     && Math.abs(shell.clientWidth / shell.clientHeight - 1586 / 992) < 0.01
-                    && Math.abs(Number(character.value) - )JS") +
+                    && Math.abs(Number(character.value) - )JS" +
                             expectedValue + R"JS() < 0.001;
                 return {
                     ready,
@@ -216,6 +254,7 @@ class EditorSmokeTests final : public juce::JUCEApplication,
     double deadline = 0.0;
     double openedAt = 0.0;
     int completedLoads = 0;
+    bool driveFileDialogs = false;
     bool fileChangeNotified = false;
     bool ready = false;
     bool uiChangeRequested = false;
