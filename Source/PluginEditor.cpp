@@ -18,11 +18,25 @@ std::optional<juce::WebBrowserComponent::Resource> makeResource(const char* reso
 
     return juce::WebBrowserComponent::Resource{std::move(bytes), mimeType};
 }
+int sampleSlot(const juce::Array<juce::var>& args) {
+    if (args.isEmpty() || !(args[0].isInt() || args[0].isInt64() || args[0].isDouble()))
+        return -1;
+    const auto value = static_cast<double>(args[0]);
+    if (juce::exactlyEqual(value, 0.0))
+        return 0;
+    return juce::exactlyEqual(value, 1.0) ? 1 : -1;
+}
+bool number(const juce::var& value) {
+    return value.isInt() || value.isInt64() || value.isDouble();
+}
 } // namespace
 
 ElectroBowAudioProcessorEditor::ElectroBowAudioProcessorEditor(ElectroBowAudioProcessor& p)
     : AudioProcessorEditor(&p), processorRef(p) {
-    setSize(960, 640);
+    setResizable(true, true);
+    setResizeLimits(800, 500, 1982, 1240);
+    getConstrainer()->setFixedAspectRatio(1586.0 / 992.0);
+    setSize(1100, 688);
     browserError.setJustificationType(juce::Justification::centred);
     browserError.setColour(juce::Label::textColourId, juce::Colours::white);
     addChildComponent(browserError);
@@ -33,22 +47,58 @@ ElectroBowAudioProcessorEditor::ElectroBowAudioProcessorEditor(ElectroBowAudioPr
             .withNativeIntegrationEnabled()
             .withNativeFunction("getPluginState",
                                 [this](const juce::Array<juce::var>&, auto complete) {
-                                    complete(processorRef.getUiState());
+                                    complete(processorRef.getUiState(true));
                                 })
             .withNativeFunction("setGesture",
                                 [this](const juce::Array<juce::var>& args, auto complete) {
-                                    if (args.size() == 2)
+                                    if (args.size() == 2 && args[0].isString() && args[1].isBool())
                                         processorRef.setUiGesture(args[0].toString(),
                                                                   static_cast<bool>(args[1]));
                                     complete({});
                                 })
             .withNativeFunction("setParameter",
                                 [this](const juce::Array<juce::var>& args, auto complete) {
-                                    if (args.size() >= 2)
+                                    if (args.size() == 2 && args[0].isString() && number(args[1]))
                                         processorRef.setUiParameter(args[0].toString(),
                                                                     static_cast<float>(args[1]));
 
                                     complete(processorRef.getUiState());
+                                })
+            .withNativeFunction("selectSample",
+                                [this](const juce::Array<juce::var>& args, auto complete) {
+                                    const auto slot = sampleSlot(args);
+                                    if (args.size() == 1 && slot >= 0)
+                                        chooseSample(slot);
+                                    complete({});
+                                })
+            .withNativeFunction("cancelSample",
+                                [this](const juce::Array<juce::var>& args, auto complete) {
+                                    const auto slot = sampleSlot(args);
+                                    if (args.size() == 1 && slot >= 0)
+                                        processorRef.sampleSlots().cancel(slot);
+                                    complete({});
+                                })
+            .withNativeFunction("clearSample",
+                                [this](const juce::Array<juce::var>& args, auto complete) {
+                                    const auto slot = sampleSlot(args);
+                                    if (args.size() == 1 && slot >= 0)
+                                        processorRef.sampleSlots().clear(slot);
+                                    complete({});
+                                })
+            .withNativeFunction("getWaveform",
+                                [this](const juce::Array<juce::var>& args, auto complete) {
+                                    const auto slot = sampleSlot(args);
+                                    if (args.size() == 2 && slot >= 0 && number(args[1])) {
+                                        const double revision = static_cast<double>(args[1]);
+                                        if (revision >= 0 &&
+                                            revision <= std::numeric_limits<int>::max() &&
+                                            std::floor(revision) == revision) {
+                                            complete(processorRef.sampleSlots().waveform(
+                                                slot, static_cast<int>(revision)));
+                                            return;
+                                        }
+                                    }
+                                    complete(juce::Array<juce::var>{});
                                 })
             .withResourceProvider([this](const juce::String& url) { return getResource(url); });
 
@@ -56,7 +106,7 @@ ElectroBowAudioProcessorEditor::ElectroBowAudioProcessorEditor(ElectroBowAudioPr
     // The default folder is next to the DAW executable, often in Program Files.
     // Keep our browser profile in a writable, plugin-specific local directory.
     const auto browserData = juce::File::getSpecialLocation(juce::File::windowsLocalAppData)
-                                 .getChildFile("ElectroBow")
+                                 .getChildFile("ElectroBow Granular")
                                  .getChildFile("WebView2");
     if (browserData.createDirectory().failed()) {
         browserError.setText("ElectroBow could not create its browser data folder:\n" +
@@ -89,11 +139,13 @@ ElectroBowAudioProcessorEditor::ElectroBowAudioProcessorEditor(ElectroBowAudioPr
     webComponent->setBounds(getLocalBounds());
     webComponent->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
 
-    startTimerHz(30);
+    startTimerHz(15);
 }
 
 ElectroBowAudioProcessorEditor::~ElectroBowAudioProcessorEditor() {
     stopTimer();
+    for (auto& chooser : choosers)
+        chooser.reset();
     webComponent.reset();
     processorRef.endUiGestures();
 }
@@ -120,6 +172,36 @@ ElectroBowAudioProcessorEditor::getResource(const juce::String& url) const {
         return makeResource("app_css", "text/css");
 
     return std::nullopt;
+}
+
+void ElectroBowAudioProcessorEditor::chooseSample(int slot) {
+    auto& chooser = choosers[static_cast<size_t>(slot)];
+    if (chooser != nullptr)
+        return;
+    // Give the shell a concrete initial folder even on systems without a Desktop folder.
+    // Replacing or locating a sample starts beside the previous recording when possible.
+    auto directory = juce::File::getSpecialLocation(juce::File::userHomeDirectory);
+    const auto path = processorRef.sampleSlots().reference(slot).path;
+    if (juce::File::isAbsolutePath(path)) {
+        const auto previous = juce::File(path).getParentDirectory();
+        if (previous.isDirectory())
+            directory = previous;
+    }
+    if (!directory.isDirectory())
+        directory = juce::File::getSpecialLocation(juce::File::tempDirectory);
+    chooser = std::make_unique<juce::FileChooser>(slot == 0 ? "Load Sample A" : "Load Sample B",
+                                                  directory, "*.wav;*.mp3", true, false, this);
+    chooser->launchAsync(juce::FileBrowserComponent::openMode |
+                             juce::FileBrowserComponent::canSelectFiles,
+                         [weak = juce::Component::SafePointer<ElectroBowAudioProcessorEditor>(this),
+                          slot](const juce::FileChooser& result) {
+                             if (weak == nullptr)
+                                 return;
+                             const auto file = result.getResult();
+                             if (file != juce::File{})
+                                 weak->processorRef.sampleSlots().select(slot, file);
+                             weak->choosers[static_cast<size_t>(slot)].reset();
+                         });
 }
 
 void ElectroBowAudioProcessorEditor::timerCallback() {

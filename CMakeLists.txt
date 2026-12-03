@@ -1,7 +1,7 @@
-# ElectroBow - minimal VST3 plugin skeleton
+# ElectroBow Granular VST3 and regression targets
 cmake_minimum_required(VERSION 3.22)
 
-project(ElectroBow VERSION 1.7.2)
+project(ElectroBow VERSION 2.0.0)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -11,7 +11,11 @@ include(cmake/RustDsp.cmake)
 # ---------------------------------------------------------------------------
 # JUCE
 
-set(JUCE_PATH "C:/JUCE" CACHE PATH "Path to the JUCE source tree")
+set(_default_juce "$ENV{JUCE_PATH}")
+if(NOT _default_juce)
+    set(_default_juce "${CMAKE_CURRENT_SOURCE_DIR}/JUCE")
+endif()
+set(JUCE_PATH "${_default_juce}" CACHE PATH "Path to the JUCE source tree")
 
 if(NOT JUCE_PATH)
     message(FATAL_ERROR
@@ -64,6 +68,7 @@ file(GLOB_RECURSE ELECTROBOW_UI_SOURCES CONFIGURE_DEPENDS
 # Keep root files out of the recursive glob: matching index.html/package.json
 # recursively also picks up dist and node_modules, including our own outputs.
 list(APPEND ELECTROBOW_UI_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/rust/dsp/src/granular/parameters.tsv"
     "${ELECTROBOW_UI_DIR}/index.html"
     "${ELECTROBOW_UI_DIR}/package.json"
     "${ELECTROBOW_UI_DIR}/package-lock.json"
@@ -248,7 +253,8 @@ endif()
 # VST3 plugin.
 
 juce_add_plugin(ElectroBow
-    COMPANY_NAME "ElectroBow"
+    COMPANY_NAME "Unholy People"
+    BUNDLE_ID "com.unholypeople.electrobow.granular"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
@@ -256,9 +262,9 @@ juce_add_plugin(ElectroBow
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
     PLUGIN_MANUFACTURER_CODE Elcb
-    PLUGIN_CODE Elbw
+    PLUGIN_CODE Eg02
     FORMATS VST3
-    PRODUCT_NAME "ElectroBow"
+    PRODUCT_NAME "ElectroBow Granular"
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE)
 
@@ -278,6 +284,7 @@ endif()
 target_sources(ElectroBow
     PRIVATE
         Source/PluginProcessor.cpp
+        Source/GranularSamples.cpp
         Source/PluginEditor.cpp
         Source/PluginProcessor.h
         Source/FilterBank.h
@@ -295,6 +302,7 @@ target_compile_features(ElectroBow
 target_compile_definitions(ElectroBow
     PRIVATE
         _USE_MATH_DEFINES=1
+        JUCE_USE_MP3AUDIOFORMAT=1
         JUCE_WEB_BROWSER=1
         # NEEDS_WEBVIEW2 links the static loader; select it in JUCE too so the
         # installed plugin never searches the DAW's DLL path for a loader.
@@ -324,7 +332,7 @@ target_link_libraries(ElectroBow
 if(BUILD_TESTING)
     add_executable(ElectroBowFilterBankTests
         tests/FilterBankTests.cpp
-        Source/PluginProcessor.cpp)
+        Source/legacy/PluginProcessor.cpp)
     target_compile_features(ElectroBowFilterBankTests PRIVATE cxx_std_17)
     target_compile_definitions(ElectroBowFilterBankTests PRIVATE
         ELECTROBOW_TEST_BUILD=1
@@ -368,18 +376,33 @@ if(BUILD_TESTING)
         NAME ElectroBowPitchDetectorTests
         COMMAND ElectroBowPitchDetectorTests)
 
-    # Exercise the actual editor and embedded assets in a native browser. These
-    # platforms provide a desktop session on the CI runners; Linux is headless.
-    if(WIN32 OR APPLE)
-        add_executable(ElectroBowEditorSmokeTests tests/EditorSmokeTests.cpp)
-        target_compile_features(ElectroBowEditorSmokeTests PRIVATE cxx_std_17)
-        target_include_directories(ElectroBowEditorSmokeTests PRIVATE
+    # Test the same processor, editor, Rust archive and embedded resources as the plugin.
+    foreach(test_name IN ITEMS GranularProcessorTests EditorSmokeTests)
+        set(target ElectroBow${test_name})
+        add_executable(${target} tests/${test_name}.cpp)
+        target_compile_features(${target} PRIVATE cxx_std_17)
+        target_include_directories(${target} PRIVATE
             $<TARGET_PROPERTY:ElectroBow,INCLUDE_DIRECTORIES>)
-        target_compile_definitions(ElectroBowEditorSmokeTests PRIVATE
+        target_compile_definitions(${target} PRIVATE
             $<TARGET_PROPERTY:ElectroBow,COMPILE_DEFINITIONS>)
-        target_link_libraries(ElectroBowEditorSmokeTests PRIVATE ElectroBow)
-        add_test(NAME ElectroBowEditorSmokeTests COMMAND ElectroBowEditorSmokeTests)
-        # Windows allows 60 seconds per cold browser load, including reopen.
-        set_tests_properties(ElectroBowEditorSmokeTests PROPERTIES TIMEOUT 150)
-    endif()
+        target_link_libraries(${target} PRIVATE ElectroBow)
+        add_test(NAME ${target} COMMAND ${target})
+    endforeach()
+    set_tests_properties(ElectroBowEditorSmokeTests PROPERTIES TIMEOUT 150)
+
+    # This host dynamically scans and instantiates the finished VST3 bundle.
+    add_executable(ElectroBowPackageTests tools/validation-rs/native/granular.cpp)
+    target_compile_features(ElectroBowPackageTests PRIVATE cxx_std_17)
+    target_compile_definitions(ElectroBowPackageTests PRIVATE
+        JUCE_PLUGINHOST_VST3=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+    target_link_libraries(ElectroBowPackageTests PRIVATE juce::juce_audio_processors_headless juce::juce_audio_formats)
+    add_dependencies(ElectroBowPackageTests ElectroBow_VST3)
+    get_target_property(_bundle ElectroBow_VST3 JUCE_PLUGIN_ARTEFACT_FILE)
+    set(_fixture "${CMAKE_CURRENT_BINARY_DIR}/granular-fixture")
+    add_test(NAME ElectroBowPrepareFrozenFixture COMMAND ElectroBowGranularProcessorTests --fixture "${_fixture}")
+    set_tests_properties(ElectroBowPrepareFrozenFixture PROPERTIES FIXTURES_SETUP frozen_state
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME ElectroBowPackageTests COMMAND ElectroBowPackageTests "${_bundle}" "${_fixture}/frozen.state"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/validation/fixtures/acoustic")
+    set_tests_properties(ElectroBowPackageTests PROPERTIES FIXTURES_REQUIRED frozen_state)
 endif()

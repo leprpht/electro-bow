@@ -18,9 +18,10 @@ from typing import Optional
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
-TEST_TARGETS = ["ElectroBowFilterBankTests", "ElectroBowPitchDetectorTests"]
-if sys.platform in ("win32", "darwin"):
-    TEST_TARGETS.append("ElectroBowEditorSmokeTests")
+TEST_TARGETS = [
+    "ElectroBowFilterBankTests", "ElectroBowPitchDetectorTests",
+    "ElectroBowGranularProcessorTests", "ElectroBowEditorSmokeTests", "ElectroBowPackageTests",
+]
 
 
 def run(command: list[str], *, quiet: bool = False) -> None:

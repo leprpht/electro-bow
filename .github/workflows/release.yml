@@ -78,6 +78,7 @@ jobs:
           )
           sudo apt-get "${apt_options[@]}" update
           sudo env DEBIAN_FRONTEND=noninteractive apt-get "${apt_options[@]}" install --yes --no-install-recommends \
+            ardour xvfb xauth dbus-x11 zenity xdotool xclip \
             ccache \
             libasound2-dev \
             libcurl4-openssl-dev \
@@ -167,9 +168,26 @@ jobs:
         timeout-minutes: 30
         run: python build.py .ci/JUCE --config Release --cmake-arg "CMAKE_OSX_ARCHITECTURES=arm64;x86_64" --cmake-arg CMAKE_C_COMPILER_LAUNCHER=ccache --cmake-arg CMAKE_CXX_COMPILER_LAUNCHER=ccache
 
-      - name: Run tests
-        timeout-minutes: 10
-        run: ctest --test-dir build --build-config Release --verbose --timeout 180 --no-tests=error
+      - name: Run tests including the embedded editor and packaged VST3
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          runner=()
+          if [[ "$RUNNER_OS" == Linux ]]; then runner=(xvfb-run -a dbus-run-session --); fi
+          "${runner[@]}" ctest --test-dir build --build-config Release --verbose --timeout 180 --no-tests=error
+
+      - name: Import both samples through GTK file dialogs
+        if: runner.os == 'Linux'
+        run: python3 tools/ci/file_dialog_smoke.py build/ElectroBowEditorSmokeTests
+
+      - name: Import both samples through Windows file dialogs
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: tools/ci/windows_file_dialogs.ps1 -Editor build/Release/ElectroBowEditorSmokeTests.exe
+
+      - name: Recall host automation and export audio in Ardour
+        if: runner.os == 'Linux'
+        run: xvfb-run -a dbus-run-session -- python3 tools/ci/ardour_smoke.py "build/ElectroBow_artefacts/Release/VST3/ElectroBow Granular.vst3" build/granular-fixture/frozen.state
 
       - name: Report compiler cache
         if: always() && steps.setup-ccache.outcome == 'success'
@@ -184,36 +202,14 @@ jobs:
           if-no-files-found: ignore
 
 
-      - name: Package VST3
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p package
-          vst3_bundle="$(find build/ElectroBow_artefacts -type d -name '*.vst3' -print -quit)"
-          test -n "$vst3_bundle"
-          cp -R "$vst3_bundle" package/ElectroBow.vst3
+      - name: Verify and package VST3
+        run: python tools/ci/package_granular.py ${{ matrix.name }}
 
-          # A VST3 is a platform package, not a Windows .dll.  Check the
-          # platform-specific payload so a release cannot be published with
-          # only the wrapper directory or an empty artifact.
-          test -d package/ElectroBow.vst3
-          case "${{ matrix.name }}" in
-            windows)
-              test -f package/ElectroBow.vst3/Contents/x86_64-win/ElectroBow.vst3
-              ;;
-            macos)
-              test -f package/ElectroBow.vst3/Contents/MacOS/ElectroBow
-              ;;
-            linux)
-              test -f package/ElectroBow.vst3/Contents/x86_64-linux/ElectroBow.so
-              ;;
-          esac
-
-      - name: Upload VST3 artifact
+      - name: Upload VST3 archive
         uses: actions/upload-artifact@v4
         with:
-          name: ElectroBow-vst3-${{ matrix.name }}
-          path: package
+          name: ElectroBow-Granular-vst3-${{ matrix.name }}
+          path: package/*.zip
           if-no-files-found: error
 
   release:
@@ -231,22 +227,9 @@ jobs:
       - name: Download platform artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: ElectroBow-vst3-*
+          pattern: ElectroBow-Granular-vst3-*
           path: dist
-
-      - name: Create release archives
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          for artifact in dist/*; do
-            archive="$(basename "$artifact").zip"
-            (cd "$artifact" && zip -r "$GITHUB_WORKSPACE/$archive" .)
-          done
-          test -f ElectroBow-vst3-windows.zip
-          test -f ElectroBow-vst3-macos.zip
-          test -f ElectroBow-vst3-linux.zip
-          unzip -Z1 ElectroBow-vst3-windows.zip | grep -Fx 'ElectroBow.vst3/Contents/x86_64-win/ElectroBow.vst3'
+          merge-multiple: true
 
       - name: Extract changelog section
         shell: bash
@@ -272,8 +255,8 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             --verify-tag \
             --latest \
-            --title "ElectroBow $version" \
+            --title "ElectroBow Granular $version" \
             --notes-file release-notes.md \
-            ElectroBow-vst3-windows.zip \
-            ElectroBow-vst3-macos.zip \
-            ElectroBow-vst3-linux.zip
+            dist/ElectroBow-Granular-vst3-windows.zip \
+            dist/ElectroBow-Granular-vst3-macos.zip \
+            dist/ElectroBow-Granular-vst3-linux.zip

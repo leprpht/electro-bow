@@ -100,7 +100,7 @@ def main() -> int:
     if not build_dir.is_absolute():
         build_dir = PROJECT_DIR / build_dir
 
-    juce_path = args.juce_path or os.environ.get("JUCE_PATH")
+    juce_path = args.juce_path or os.environ.get("JUCE_PATH") or cached_juce_path(build_dir / "CMakeCache.txt")
     local_juce = PROJECT_DIR / "JUCE"
     if not juce_path and (local_juce / "CMakeLists.txt").is_file():
         juce_path = str(local_juce)

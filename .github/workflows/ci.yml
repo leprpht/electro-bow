@@ -95,6 +95,7 @@ jobs:
           )
           sudo apt-get "${apt_options[@]}" update
           sudo env DEBIAN_FRONTEND=noninteractive apt-get "${apt_options[@]}" install --yes --no-install-recommends \
+            ardour xvfb xauth dbus-x11 zenity xdotool xclip \
             ccache \
             libasound2-dev \
             libcurl4-openssl-dev \
@@ -184,46 +185,87 @@ jobs:
         timeout-minutes: 30
         run: python build.py .ci/JUCE --config Release --cmake-arg "CMAKE_OSX_ARCHITECTURES=arm64;x86_64" --cmake-arg CMAKE_C_COMPILER_LAUNCHER=ccache --cmake-arg CMAKE_CXX_COMPILER_LAUNCHER=ccache
 
-      - name: Run tests
-        timeout-minutes: 10
-        run: ctest --test-dir build --build-config Release --verbose --timeout 180 --no-tests=error
-
-      - name: Verify packaged macOS audio and state in the Rust validation host
-        if: runner.os == 'macOS'
+      - name: Run tests including the embedded editor and packaged VST3
+        timeout-minutes: 12
         shell: bash
-        env:
-          JUCE_PATH: .ci/JUCE
         run: |
-          cargo run --manifest-path tools/validation-rs/Cargo.toml --release --locked --offline -- package
-          cargo test --manifest-path tools/validation-rs/Cargo.toml --release --locked --offline --test packaged_recordings -- --ignored --nocapture
+          runner=()
+          if [[ "$RUNNER_OS" == Linux ]]; then runner=(xvfb-run -a dbus-run-session --); fi
+          "${runner[@]}" ctest --test-dir build --build-config Release --verbose --timeout 180 --no-tests=error
 
-      - name: Exercise the complete Rust regression inventory on demand
+      - name: Import both samples through GTK file dialogs
+        if: runner.os == 'Linux'
+        run: python3 tools/ci/file_dialog_smoke.py build/ElectroBowEditorSmokeTests
+
+      - name: Import both samples through Windows file dialogs
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: tools/ci/windows_file_dialogs.ps1 -Editor build/Release/ElectroBowEditorSmokeTests.exe
+
+      - name: Recall host automation and export audio in Ardour
+        if: runner.os == 'Linux'
+        run: xvfb-run -a dbus-run-session -- python3 tools/ci/ardour_smoke.py "build/ElectroBow_artefacts/Release/VST3/ElectroBow Granular.vst3" build/granular-fixture/frozen.state
+
+      - name: Test the React editor in Chromium and WebKit
+        if: runner.os == 'macOS'
+        working-directory: UI
+        run: |
+          npx playwright install chromium webkit
+          npm test
+
+      # The historical audition predicates require the six-parameter bowed VST3.
+      # Run them against its protected revision, with the original host and fixtures.
+      - name: Rebuild and qualify the protected bowed package on demand
         if: runner.os == 'macOS' && github.event_name == 'workflow_dispatch'
         shell: bash
         env:
-          JUCE_PATH: .ci/JUCE
-        run: cargo run --manifest-path tools/validation-rs/Cargo.toml --release --locked --offline -- regression
+          JUCE_PATH: ${{ github.workspace }}/.ci/JUCE
+        run: |
+          git worktree add --detach .ci/bowed efd8bd4b6b60b0217c44f75f7457fa704ce9ea4f
+          cd .ci/bowed
+          python build.py --cmake-arg BUILD_TESTING=OFF --cmake-arg CMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cargo fetch --locked --manifest-path tools/validation-rs/Cargo.toml
+          cargo run --manifest-path tools/validation-rs/Cargo.toml --release --locked --offline -- package
+          cargo test --manifest-path tools/validation-rs/Cargo.toml --release --locked --offline --test packaged_recordings -- --ignored --nocapture
+          cargo run --manifest-path tools/validation-rs/Cargo.toml --release --locked --offline -- regression
 
-      - name: Preserve Rust regression receipts on demand
+      - name: Preserve bowed regression receipts on demand
         if: always() && runner.os == 'macOS' && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: rust-validation-receipts
-          path: |
-            build/validation-migration/rust/regression/current.json
-            build/validation-migration/rust/regression/run-*/inventory.json
-            build/validation-migration/rust/regression/run-*/receipt.json
-            build/validation-migration/rust/regression/run-*/evidence.json
-            build/validation-migration/rust/regression/run-*/*.stderr
+          name: bowed-regression-receipts
+          path: .ci/bowed/build/validation-migration/rust/regression/**/*.json
+          include-hidden-files: true
 
       - name: Verify repeated Windows editor startup
         if: runner.os == 'Windows'
         timeout-minutes: 15
         run: ctest --test-dir build --build-config Release --verbose -R '^ElectroBowEditorSmokeTests$' --repeat until-fail:5 --no-tests=error
 
+      - name: Verify the tested bundle and preserve its executable permissions
+        run: python tools/ci/package_granular.py ${{ matrix.name }}
+
+      - name: Upload tested VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: ElectroBow-Granular-ci-${{ matrix.name }}
+          path: package/*.zip
+          if-no-files-found: error
+
       - name: Report compiler cache
         if: always() && steps.setup-ccache.outcome == 'success'
         run: ccache --show-stats
+
+      - name: Preserve Windows editor and bundle for GUI failure replay
+        if: failure() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-editor-replay
+          path: |
+            build/Release/ElectroBowEditorSmokeTests.exe
+            build/ElectroBow_artefacts/Release/VST3/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload test diagnostics
         if: always()

@@ -9,6 +9,7 @@ mod effect;
 mod expression;
 mod ffi;
 pub mod filter_bank;
+mod granular;
 mod instrument;
 mod mode;
 mod output;

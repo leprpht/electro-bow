@@ -1,5 +1,5 @@
 #include "../Source/FilterBank.h"
-#include "../Source/PluginProcessor.h"
+#include "../Source/legacy/PluginProcessor.h"
 #include "reference/CppFilterBankReference.h"
 
 #include <algorithm>

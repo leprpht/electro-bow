@@ -71,7 +71,7 @@ python "%PROJECT_DIR%tools\install_hooks.py"
 if errorlevel 1 exit /b 1
 
 echo Setup complete. JUCE: %JUCE_PATH%
-echo Run build.py "%JUCE_PATH%" or build.bat to configure and build the plugin.
+echo Run python build.py "%JUCE_PATH%" --build-dir build/granular-release to build the VST3.
 
 exit /b 0
 

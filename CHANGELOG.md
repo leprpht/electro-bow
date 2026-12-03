@@ -5,6 +5,21 @@ All notable changes to ElectroBow are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-03
+
+### Added
+
+- ElectroBow Granular, a side-by-side VST3 effect by Unholy People. The original ElectroBow plug-in identity remains available for 1.x sessions.
+- Two independent, pitch-preserving granular layers controlled by guitar articulation and dynamics, with a direct stereo guitar path and a mechanical Freeze toggle.
+- Background WAV and MP3 import, waveform overviews, per-slot cancellation and replacement, and versioned sample references with missing-file recovery.
+- A reference-derived offline editor with 24 rotary controls, host gestures and keyboard adjustment. The Rust, JUCE and TypeScript layers share the parameter schema.
+- Packaged VST3 render and recall tests, native editor coverage on Linux under Xvfb, and platform-specific release archives.
+
+### Qualification
+
+- The packaged VST3 rendered recorded guitar and restored a frozen session. Linux Ardour also recalled automation and exported audio. A musician’s listening pass and live-guitar evaluation are pending.
+- The universal macOS bundle is ad-hoc signed. Apple notarization and commercial DAW testing on macOS and Windows are pending.
+
 ## [1.7.2] - 2026-12-01
 
 ### Changed
