@@ -9,9 +9,21 @@ type Props = {
   position: number;
   children: ReactNode;
 };
+function describePeaks(peaks: number[]): string {
+  // One bounded, closed peak envelope. A silent source has a flat baseline.
+  return peaks.length
+    ? "M " +
+        peaks.map((v, i) => `${i} ${1 - v}`).join(" L ") +
+        " L " +
+        peaks
+          .map((_, i) => `${peaks.length - 1 - i} ${1 + peaks[peaks.length - 1 - i]}`)
+          .join(" L ") +
+        " Z"
+    : "";
+}
 export function SampleSlot({ slot, sample, connected, position, children }: Props) {
   const title = slot === 0 ? "Sample A" : "Sample B";
-  const [wave, setWave] = useState<{ revision: number; peaks: number[] } | null>(null);
+  const [wave, setWave] = useState<{ revision: number; path: string; width: number } | null>(null);
   const [commandError, setCommandError] = useState("");
   const { revision, frames, name, status, progress } = sample;
   // Metadata events can arrive much more frequently than the revision changes.
@@ -21,7 +33,8 @@ export function SampleSlot({ slot, sample, connected, position, children }: Prop
     if (connected && frames > 0) {
       void getWaveform(slot, revision)
         .then((peaks) => {
-          if (current) setWave({ revision, peaks });
+          if (current)
+            setWave({ revision, path: describePeaks(peaks), width: Math.max(1, peaks.length - 1) });
         })
         .catch(() => {
           if (current) setCommandError("Waveform unavailable");
@@ -31,7 +44,7 @@ export function SampleSlot({ slot, sample, connected, position, children }: Prop
       current = false;
     };
   }, [connected, frames, revision, slot]);
-  const peaks = frames > 0 && wave?.revision === revision ? wave.peaks : [];
+  const visibleWave = frames > 0 && wave?.revision === revision && wave.path ? wave : null;
   function invoke(command: SampleCommand) {
     setCommandError("");
     void sampleCommand(command, slot).catch(() => setCommandError("Sample command failed"));
@@ -42,7 +55,7 @@ export function SampleSlot({ slot, sample, connected, position, children }: Prop
     (status === "loading"
       ? `Loading ${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`
       : status === "missing"
-        ? "File missing"
+        ? sample.error || "File missing"
         : status === "error"
           ? sample.error || "Load failed"
           : frames > 0
@@ -50,16 +63,6 @@ export function SampleSlot({ slot, sample, connected, position, children }: Prop
             : connected
               ? "Load WAV or MP3"
               : "Load in plug-in");
-  // One bounded, closed peak envelope. A silent source has a flat baseline.
-  const path = peaks.length
-    ? "M " +
-      peaks.map((v, i) => `${i} ${1 - v}`).join(" L ") +
-      " L " +
-      peaks
-        .map((_, i) => `${peaks.length - 1 - i} ${1 + peaks[peaks.length - 1 - i]}`)
-        .join(" L ") +
-      " Z"
-    : "";
   return (
     <section className="sample-slot" aria-label={title} data-slot={slot}>
       <div className="slot-heading">
@@ -103,17 +106,17 @@ export function SampleSlot({ slot, sample, connected, position, children }: Prop
         )}
       </div>
       <div className="wave-display" title={sample.error || name} aria-label={`${title} display`}>
-        {path && (
+        {visibleWave && (
           <svg
             role="img"
             aria-label={`${title} waveform`}
-            viewBox={`0 0 ${Math.max(1, peaks.length - 1)} 2`}
+            viewBox={`0 0 ${visibleWave.width} 2`}
             preserveAspectRatio="none"
           >
-            <path d={path} fill="currentColor" />
+            <path d={visibleWave.path} fill="currentColor" />
             <line
               x1="0"
-              x2={Math.max(1, peaks.length - 1)}
+              x2={visibleWave.width}
               y1="1"
               y2="1"
               stroke="currentColor"
@@ -122,7 +125,7 @@ export function SampleSlot({ slot, sample, connected, position, children }: Prop
             />
           </svg>
         )}
-        {peaks.length > 0 && (
+        {visibleWave && (
           <span className="play-position" style={{ left: `${position}%` }} aria-hidden="true" />
         )}
         {message && (

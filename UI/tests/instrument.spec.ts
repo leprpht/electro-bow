@@ -218,7 +218,7 @@ for (const size of [
       ).toBe(true);
     for (const input of await page.getByRole("slider").all()) {
       const box = (await input.boundingBox())!;
-      expect(box.width).toBeGreaterThanOrEqual(41);
+      expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(size.width);
     }
