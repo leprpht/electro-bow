@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { getWaveform, sampleCommand, type SampleCommand } from "../juce";
 import type { Sample, SlotIndex } from "../types";
 
+import * as styles from "../styles/sample.css";
+
 type Props = {
   slot: SlotIndex;
   sample: Sample;
@@ -21,6 +23,8 @@ function describePeaks(peaks: number[]): string {
         " Z"
     : "";
 }
+/** Both slots use the same faceplate. The display retains the real peak envelope
+ * and read position in place of the reference artwork's slider handles. */
 export function SampleSlot({ slot, sample, connected, position, children }: Props) {
   const title = slot === 0 ? "Sample A" : "Sample B";
   const [wave, setWave] = useState<{ revision: number; path: string; width: number } | null>(null);
@@ -64,12 +68,21 @@ export function SampleSlot({ slot, sample, connected, position, children }: Prop
               ? "Load WAV or MP3"
               : "Load in plug-in");
   return (
-    <section className="sample-slot" aria-label={title} data-slot={slot}>
-      <div className="slot-heading">
-        <h2>{title}</h2>
+    <section
+      className={`flex min-w-0 flex-col px-[1.4cqw] pt-[.65cqw] pb-[.85cqw] compact:px-2.5 compact:py-2 ${styles.panel}`}
+      data-status={status}
+      aria-label={title}
+      data-slot={slot}
+    >
+      <div className="mb-[.65cqw] flex h-[3cqw] min-w-0 items-center gap-[.65cqw] compact:mb-1.5 compact:h-7 compact:gap-2">
+        <h2
+          className={`flex w-[34%] shrink-0 items-center gap-[1.2cqw] pl-[.35cqw] whitespace-nowrap compact:w-auto compact:gap-2 ${styles.heading}`}
+        >
+          {title}
+        </h2>
         <button
           type="button"
-          className="file-display"
+          className={`flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 px-[1.1cqw] py-[.27cqw] disabled:cursor-default compact:px-2 ${styles.fileButton}`}
           disabled={!connected || status === "loading"}
           aria-label={`${action} ${title}`}
           title={
@@ -79,14 +92,12 @@ export function SampleSlot({ slot, sample, connected, position, children }: Prop
           }
           onClick={() => invoke("selectSample")}
         >
-          <span className="file-name">{name || "Choose sample"}</span>
-          <span className="caret" aria-hidden="true">
-            ▾
-          </span>
+          <span className="file-name truncate">{name || "Choose sample"}</span>
+          <span className={`mb-[.2em] shrink-0 ${styles.caret}`} aria-hidden="true" />
         </button>
         {status === "loading" ? (
           <button
-            className="file-action"
+            className={`shrink-0 cursor-pointer px-[.55em] py-[.27cqw] ${styles.fileButton}`}
             onClick={() => invoke("cancelSample")}
             aria-label={`Cancel loading ${title}`}
           >
@@ -95,7 +106,7 @@ export function SampleSlot({ slot, sample, connected, position, children }: Prop
         ) : (
           status !== "empty" && (
             <button
-              className="file-action"
+              className={`shrink-0 cursor-pointer px-[.55em] py-[.27cqw] ${styles.fileButton}`}
               onClick={() => invoke("clearSample")}
               aria-label={`Clear ${title}`}
               title={`Clear ${title}`}
@@ -105,9 +116,14 @@ export function SampleSlot({ slot, sample, connected, position, children }: Prop
           )
         )}
       </div>
-      <div className="wave-display" title={sample.error || name} aria-label={`${title} display`}>
+      <div
+        className={`relative grid h-[3.05cqw] shrink-0 place-items-center overflow-hidden compact:h-8 ${styles.well}`}
+        title={sample.error || name}
+        aria-label={`${title} display`}
+      >
         {visibleWave && (
           <svg
+            className="absolute inset-x-0 top-[8%] h-[82%] w-full"
             role="img"
             aria-label={`${title} waveform`}
             viewBox={`0 0 ${visibleWave.width} 2`}
@@ -126,15 +142,26 @@ export function SampleSlot({ slot, sample, connected, position, children }: Prop
           </svg>
         )}
         {visibleWave && (
-          <span className="play-position" style={{ left: `${position}%` }} aria-hidden="true" />
+          <span
+            className={`play-position pointer-events-none absolute inset-y-0 ${styles.position}`}
+            style={{ left: `${position}%` }}
+            aria-hidden="true"
+          />
         )}
         {message && (
-          <span className="sample-status" role="status">
+          <span
+            className={`relative z-[1] max-w-full truncate text-center ${styles.status}`}
+            role="status"
+          >
             {message}
           </span>
         )}
       </div>
-      <div className="sample-dials">{children}</div>
+      <div
+        className={`grid flex-1 grid-cols-4 grid-rows-2 items-center pt-[.45cqw] compact:gap-y-3 compact:pt-2 ${styles.bank}`}
+      >
+        {children}
+      </div>
     </section>
   );
 }

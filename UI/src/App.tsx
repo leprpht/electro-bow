@@ -1,3 +1,5 @@
+import * as panel from "./styles/panel.css";
+import * as freeze from "./styles/freeze.css";
 import { InstrumentPanel } from "./components/InstrumentPanel";
 import { Knob } from "./components/Knob";
 import { SampleSlot } from "./components/SampleSlot";
@@ -48,10 +50,13 @@ function App() {
   }
   return (
     <InstrumentPanel>
-      <section className="global-dials" aria-label="Global envelope">
+      <section
+        className={`grid h-[23%] shrink-0 grid-cols-[repeat(4,minmax(0,1fr))_.8fr] place-items-center px-[6.6%] pb-[1cqw] compact:h-auto compact:grid-cols-4 compact:gap-y-3 compact:px-0 compact:pb-4 ${panel.envelope}`}
+        aria-label="Global envelope"
+      >
         {globalIds.map((id) => knob(id, parameterInfo[id].name, id))}
         <button
-          className="freeze"
+          className={`relative flex cursor-pointer flex-col items-center justify-evenly compact:col-span-full compact:flex-row ${freeze.plate}`}
           type="button"
           data-parameter="gFreeze"
           role="switch"
@@ -65,11 +70,18 @@ function App() {
           }}
         >
           <span>Freeze</span>
-          <i className="lever" aria-hidden="true" />
-          <strong>{frozen ? "On" : "Off"}</strong>
+          <span
+            className={`pointer-events-none relative block ${freeze.mechanism}`}
+            aria-hidden="true"
+          >
+            <i className={freeze.socket} />
+            <i className={freeze.bat} />
+            <i className={freeze.lamp} />
+          </span>
+          <strong className="text-[.76em] font-semibold">{frozen ? "On" : "Off"}</strong>
         </button>
       </section>
-      <div className="slots">
+      <div className="mx-[3.6%] grid h-[42.8%] shrink-0 grid-cols-2 gap-[.9cqw] compact:mx-0 compact:h-auto compact:grid-cols-1 compact:gap-3">
         {([0, 1] as const).map((slot) => (
           <SampleSlot
             key={slot}
@@ -90,7 +102,10 @@ function App() {
           </SampleSlot>
         ))}
       </div>
-      <section className="performance-dials" aria-label="Guitar response">
+      <section
+        className={`mx-[7%] grid min-h-0 flex-1 grid-cols-4 place-items-center pt-[.8cqw] compact:mx-0 compact:mt-4 compact:[&_label]:flex compact:[&_label]:min-h-[2.2em] compact:[&_label]:items-end ${panel.performance}`}
+        aria-label="Guitar response"
+      >
         {performanceIds.map((id) => knob(id, parameterInfo[id].name, id))}
       </section>
       <span className="sr-only" role="status" data-connection>

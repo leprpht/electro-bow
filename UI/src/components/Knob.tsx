@@ -15,6 +15,8 @@ type KnobProps = ControlProps & {
   description: string;
 };
 const marks = Array.from({ length: 11 }, (_, i) => (i - 5) * 25.4);
+/** The index paints the existing 254-degree sweep from the parameter fraction.
+ * Keep visual layers pointer-transparent so the input owns drag, reset and automation. */
 export function Knob({
   id,
   label,
@@ -76,21 +78,25 @@ export function Knob({
       event.currentTarget.releasePointerCapture(event.pointerId);
   }
   return (
-    <div className={styles.control} data-dragging={dragging || undefined} title={description}>
-      <label htmlFor={id} className={styles.label}>
+    <div
+      className={`relative flex w-full min-w-0 flex-col items-center justify-center self-center ${styles.control}`}
+      data-dragging={dragging || undefined}
+      title={description}
+    >
+      <label htmlFor={id} className={`text-center ${styles.label}`}>
         {label}
       </label>
-      <div className={styles.dial}>
+      <div className={`relative ${styles.dial}`}>
         {marks.map((angle) => (
           <i
             key={angle}
-            className={styles.tick}
+            className={`pointer-events-none absolute inset-0 ${styles.tick}`}
             aria-hidden="true"
             style={{ transform: `rotate(${angle}deg)` }}
           />
         ))}
         <div
-          className={styles.rotor}
+          className={`pointer-events-none absolute z-[1] ${styles.rotor}`}
           aria-hidden="true"
           style={{ transform: `rotate(${(fraction - 0.5) * 254}deg)` }}
         />

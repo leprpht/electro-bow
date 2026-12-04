@@ -1,61 +1,86 @@
 import { style } from "@vanilla-extract/css";
-import dialFace from "../assets/granular/dial.jpg";
+import {
+  compact,
+  diameter,
+  finish,
+  keyboardFocus,
+  labelGap,
+  labelSize,
+  legend,
+} from "./finish.css";
 
-export const control = style({
-  position: "relative",
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "center",
-  justifyContent: "center",
-  minWidth: 0,
-  gap: "var(--label-gap)",
-  width: "100%",
-});
+export const control = style({ gap: labelGap });
 export const label = style({
-  color: "#f6ddaf",
-  fontSize: "var(--label-size)",
-  fontFamily: 'Georgia, "Times New Roman", serif',
-  fontWeight: 600,
-  fontStyle: "italic",
-  lineHeight: 1.05,
-  whiteSpace: "nowrap",
-  textShadow: "0 1px 2px #000",
+  ...legend,
+  fontSize: labelSize,
+  "@media": { [compact]: { letterSpacing: ".06em" } },
 });
+
+/** Fixed cap and knurled skirt share one light source. Only the copper index
+ * rotates, leaving highlights, cast shadow and the range input stationary. */
 export const dial = style({
-  position: "relative",
-  width: "var(--diameter)",
+  width: diameter,
   aspectRatio: "1",
   borderRadius: "50%",
-  selectors: { "&:focus-within": { outline: "1px solid #f2d5a8", outlineOffset: "3px" } },
-});
-export const tick = style({
-  pointerEvents: "none",
-  position: "absolute",
-  inset: "-3%",
-  borderRadius: "50%",
+  ":focus-within": keyboardFocus,
   "::before": {
     content: '""',
     position: "absolute",
-    left: "49%",
-    top: 0,
-    height: "5.1%",
-    width: "1.8%",
-    background: "linear-gradient(#fff0cc,#bd8d5c)",
-    boxShadow: "0 1px 2px #000",
+    inset: "13% 11% 8%",
+    borderRadius: "50%",
+    pointerEvents: "none",
+    background:
+      "repeating-conic-gradient(from 3deg, transparent 0deg 1.6deg, #63594c25 2.1deg, #fff5 3.2deg, transparent 4deg), linear-gradient(110deg, #c0b7ae, #ded7cf 34%, #b9aea2 72%, #92877b)",
+    boxShadow: "inset 0 -1px 2px #706457, 0 .2cqw .22cqw #493b2d55, .19cqw .65cqw .78cqw #62503c55",
+  },
+  "::after": {
+    content: '""',
+    position: "absolute",
+    inset: "8% 11% 15%",
+    borderRadius: "50%",
+    pointerEvents: "none",
+    background: `${finish.grain}, linear-gradient(145deg, #fcfaf8, #eae5e0 66%, #ddd7d1)`,
+    boxShadow:
+      "inset .13cqw .31cqw .12cqw #fff, inset -.07cqw -.12cqw .1cqw #d0c8bf, 0 0 0 1px #cfc7bd",
   },
 });
-export const rotor = style({
-  position: "absolute",
-  inset: "6%",
-  borderRadius: "50%",
-  pointerEvents: "none",
-  backgroundImage: `url(${dialFace})`,
-  backgroundSize: "107.7% 107.7%",
-  backgroundPosition: "center",
-  boxShadow: "0 0 0 1px #46321e, 0 2px 6px #000",
+
+export const tick = style({
+  "::before": {
+    content: '""',
+    position: "absolute",
+    left: "49.25%",
+    top: 0,
+    height: "5%",
+    width: "1.5%",
+    minWidth: 1,
+    borderRadius: "1px",
+    background: finish.ink,
+    boxShadow: finish.engraving,
+  },
 });
+
+export const rotor = style({
+  // Center the rotation axis on the raised face, slightly above the skirt.
+  inset: "8% 11% 15%",
+  "::before": {
+    content: '""',
+    position: "absolute",
+    left: "48.5%",
+    top: "4%",
+    width: "3%",
+    minWidth: "1.6px",
+    height: "28%",
+    borderRadius: "1px",
+    background: finish.copper,
+    boxShadow: "inset 1px 0 0 #dc8c61, 0 0 0 1px #fffbf2",
+  },
+});
+
+/** The transparent native range remains the only interactive layer on the dial. */
 export const input = style({
   position: "absolute",
+  zIndex: 2,
   left: "50%",
   top: "50%",
   transform: "translate(-50%, -50%)",
@@ -66,17 +91,18 @@ export const input = style({
   touchAction: "none",
   margin: 0,
 });
+
 export const value = style({
   position: "absolute",
   zIndex: 3,
   top: "100%",
   left: "50%",
-  transform: "translate(-50%, -22%)",
-  padding: "0 0.4em",
-  borderRadius: "3px",
-  color: "#f8e6c6",
-  background: "#191410",
-  fontSize: "max(11px, 1.15cqw)",
+  transform: "translate(-50%, -10%)",
+  padding: ".15em .5em",
+  borderRadius: 3,
+  color: finish.light,
+  background: finish.ink,
+  fontSize: "max(11px, 1cqw)",
   lineHeight: 1.15,
   whiteSpace: "nowrap",
   pointerEvents: "none",
