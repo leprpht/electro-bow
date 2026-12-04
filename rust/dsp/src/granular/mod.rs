@@ -61,6 +61,8 @@ impl Engine {
         self.reset();
         true
     }
+    /// Resets the render clock, active grains, and input analysis while retaining
+    /// loaded sources and Freeze context.
     pub fn reset(&mut self) {
         for layer in &mut self.layers {
             layer.reset(f64::from(self.rate), self.filters);
@@ -70,12 +72,19 @@ impl Engine {
         self.until_tick = 0;
         self.wet_limit = 1.;
     }
+    /// Installs a source in slot 0 or 1 and returns the old source for off-thread
+    /// reclamation. The layer fades from its last wet frame without reading the
+    /// old sample again.
     pub fn swap(&mut self, index: usize, sample: Option<Box<Sample>>) -> Option<Box<Sample>> {
         let layer = &mut self.layers[index];
         let old = std::mem::replace(&mut layer.sample, sample);
         layer.changed_source(f64::from(self.rate), self.filters);
         old
     }
+    /// Accepts a complete control snapshot in descriptor order. A non-finite
+    /// value rejects the whole snapshot. Finite values are clamped to their ranges.
+    /// The first snapshot after reset applies immediately. Later continuous
+    /// controls are smoothed on the control clock.
     pub fn controls(&mut self, values: &[f32; COUNT]) -> bool {
         if !values.iter().all(|v| v.is_finite()) {
             return false;
@@ -147,6 +156,9 @@ impl Engine {
             );
         }
     }
+    /// Advances one host frame, collecting input peaks for the next control tick.
+    /// For mono, the caller duplicates dry input and the engine folds the wet mix.
+    /// Stereo uses one linked headroom gain for the wet sum.
     pub fn frame(&mut self, dry: [f32; 2], mono: bool) -> [f32; 2] {
         let dry = dry.map(|x| if x.is_finite() { x } else { 0. });
         self.performance.observe(dry[0], dry[1]);

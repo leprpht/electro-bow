@@ -16,6 +16,8 @@ struct Audit {
     commits: Vec<[String; 2]>,
     ring_epoch: String,
 }
+/// Applies a probe or mutation only if its source anchor occurs exactly once.
+/// A missing or ambiguous anchor leaves the source unchanged.
 pub fn edit(s: &mut String, before: &str, after: &str) -> Result<()> {
     ensure(
         s.matches(before).count() == 1,
@@ -101,6 +103,8 @@ pub fn build(out: &Path, mutation: Option<(&str, &str, &str)>) -> Result<PathBuf
     )?;
     Ok(exe)
 }
+/// Feeds replay input while collecting both output streams. Reading and writing
+/// concurrently lets large traces pass through the child process pipes.
 pub fn stream(exe: &Path, args: &[String], data: &[u8]) -> Result<Output> {
     let mut child = Command::new(exe)
         .args(args)
