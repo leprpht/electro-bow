@@ -7,7 +7,7 @@
 
 namespace {
 constexpr int freezeIndex = 8;
-constexpr int stateVersion = 1;
+constexpr int stateVersion = 2;
 constexpr int stateMagic = 0x32474245; // EBG2 little endian, distinct from EBOW
 constexpr size_t maxStringBytes = 131072;
 constexpr int maxStateBytes = 1024 * 1024;
@@ -106,6 +106,8 @@ void ElectroBowAudioProcessor::prepareToPlay(double rate, int blockSize) {
     bypassMix.reset(rate, 0.005);
     firstBlock = true;
     inputLevel.store(0);
+    for (auto& center : readCenters)
+        center.store(-1.0f, std::memory_order_relaxed);
     setLatencySamples(0);
 }
 void ElectroBowAudioProcessor::releaseResources() {
@@ -117,6 +119,8 @@ void ElectroBowAudioProcessor::reset() {
     eb_granular_reset(engine.get());
     firstBlock = true;
     inputLevel.store(0);
+    for (auto& center : readCenters)
+        center.store(-1.0f, std::memory_order_relaxed);
 }
 bool ElectroBowAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {
     const auto input = layouts.getMainInputChannelSet();
@@ -186,6 +190,9 @@ void ElectroBowAudioProcessor::render(juce::AudioBuffer<float>& buffer, bool byp
             }
         offset += count;
     }
+    for (size_t i = 0; i < readCenters.size(); ++i)
+        readCenters[i].store(eb_granular_read_center(engine.get(), static_cast<int>(i)),
+                             std::memory_order_relaxed);
     if (!eb_granular_get_freeze(engine.get(), ctx.data()))
         ctx = {-1, 0, 0};
     if (ctx != previousCapture) {
@@ -240,13 +247,17 @@ void ElectroBowAudioProcessor::setStateInformation(const void* data, int bytes) 
     if (!data || bytes < 8 + 4 * (EB_GRANULAR_PARAM_COUNT + 3) || bytes > maxStateBytes)
         return;
     juce::MemoryInputStream in(data, static_cast<size_t>(bytes), false);
-    if (in.readInt() != stateMagic || in.readInt() != stateVersion)
+    if (in.readInt() != stateMagic)
+        return;
+    const auto version = in.readInt();
+    if (version < 1 || version > stateVersion)
         return;
     std::array<float, EB_GRANULAR_PARAM_COUNT> values;
     for (size_t i = 0; i < values.size(); ++i) {
         values[i] = in.readFloat();
         const auto& d = *eb_granular_parameter(static_cast<int>(i));
         if (!std::isfinite(values[i]) || values[i] < d.minimum || values[i] > d.maximum ||
+            (version == 1 && (i == 16 || i == 24) && values[i] > 100.0f) ||
             (i == freezeIndex && values[i] > 0.0f && values[i] < 1.0f))
             return;
     }
@@ -294,6 +305,9 @@ juce::var ElectroBowAudioProcessor::getUiState(bool descriptors) const {
     out->setProperty("parameters", juce::var(params));
     if (descriptors)
         out->setProperty("descriptors", descriptions);
+    out->setProperty("readCenters",
+                     juce::Array<juce::var>{readCenters[0].load(std::memory_order_relaxed),
+                                            readCenters[1].load(std::memory_order_relaxed)});
     out->setProperty("inputLevel", inputLevel.load(std::memory_order_relaxed));
     out->setProperty("samples", juce::Array<juce::var>{samples.uiState(0), samples.uiState(1)});
     return juce::var(out);

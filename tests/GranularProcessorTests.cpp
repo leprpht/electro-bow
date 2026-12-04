@@ -157,6 +157,22 @@ int exercise(const juce::File& directory, bool writeFixture) {
         return 0;
     }
 
+    // Version 1 saved physical percentages. Recall must retain the old trim
+    // even though the new host range has positive gain above unity.
+    {
+        juce::MemoryBlock legacy = state;
+        juce::MemoryOutputStream fields(legacy, true);
+        fields.setPosition(4);
+        fields.writeInt(1);
+        fields.setPosition(8 + 4 * 16);
+        fields.writeFloat(65.0f);
+        ElectroBowAudioProcessor oldProject;
+        oldProject.setStateInformation(legacy.getData(), static_cast<int>(legacy.getSize()));
+        const auto params = oldProject.getUiState()["parameters"];
+        require(std::abs(static_cast<float>(params["aLevel"]) - 65.0f) < 0.001f &&
+                    std::abs(static_cast<float>(params["aPosition"]) - 61.0f) < 0.001f,
+                "legacy physical values changed on recall");
+    }
     checkShortWaveFormats(p, directory);
     p.sampleSlots().select(0, wav);
     waitFor(p, 0, "ready");

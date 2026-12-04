@@ -5,6 +5,12 @@ All notable changes to ElectroBow are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-04
+
+- Rebalanced the two granular layers with energy-based overlap compensation, a wider Level range and a stronger response to ordinary guitar input.
+- Extended drift, texture and dense scheduling. Position can move a frozen region, and the waveform marker follows the latest grain.
+- Added separate stereo stems, gain measurements and five-point audio sweeps for both sample slots.
+
 ## [2.0.0] - 2026-12-03
 
 ### Added

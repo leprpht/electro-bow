@@ -31,14 +31,21 @@ impl Sample {
         })
     }
 
-    /// Gives the decoder access to the source frames while retaining the zero
-    /// padding used by the interpolation filter.
+    fn channel_start(&self, ch: usize) -> Option<usize> {
+        (ch < self.channels).then(|| ch * (self.frames + 2 * TAPS) + TAPS)
+    }
+
+    /// The decoder holds both plane pointers while filling disjoint channels.
+    /// Vec::as_mut_ptr avoids reborrowing the whole allocation on the next lookup.
+    pub fn channel_ptr(&mut self, ch: usize) -> Option<*mut f32> {
+        let start = self.channel_start(ch)?;
+        Some(self.data.as_mut_ptr().wrapping_add(start))
+    }
+
+    #[cfg(test)]
     pub fn channel_mut(&mut self, ch: usize) -> Option<&mut [f32]> {
-        if ch >= self.channels {
-            return None;
-        }
-        let first = ch * (self.frames + 2 * TAPS) + TAPS;
-        Some(&mut self.data[first..first + self.frames])
+        let start = self.channel_start(ch)?;
+        Some(&mut self.data[start..start + self.frames])
     }
 
     /// Reads a stereo frame at a position in source frames. Mono produces the

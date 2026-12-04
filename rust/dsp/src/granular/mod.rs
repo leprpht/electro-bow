@@ -24,6 +24,7 @@ pub struct Engine {
     pub frozen: Option<[f32; 3]>,
     pub restored: Option<[f32; 3]>,
     fresh_anchor: bool,
+    freeze_knobs: Option<[f32; 2]>,
     wet_limit: f32,
     recovery: f32,
 }
@@ -45,6 +46,7 @@ impl Engine {
             frozen: None,
             restored: None,
             fresh_anchor: false,
+            freeze_knobs: None,
             wet_limit: 1.,
             recovery: 0.,
         };
@@ -69,6 +71,7 @@ impl Engine {
         }
         self.performance = Performance::default();
         self.initialized = false;
+        self.freeze_knobs = None;
         self.until_tick = 0;
         self.wet_limit = 1.;
     }
@@ -104,6 +107,7 @@ impl Engine {
         self.frozen = None;
         self.restored = None;
         self.fresh_anchor = true;
+        self.freeze_knobs = None;
         self.until_tick = 0;
     }
     fn control_tick(&mut self) {
@@ -122,6 +126,7 @@ impl Engine {
         if self.target[8] >= 0.5 {
             if let Some(ctx) = self.restored.take() {
                 self.frozen = Some(ctx);
+                self.freeze_knobs = None;
             }
             if self.frozen.is_none() {
                 self.frozen = Some([
@@ -138,7 +143,17 @@ impl Engine {
                     },
                 ]);
             }
+            // Preserve a captured drift offset until the player turns Position.
+            // A restored anchor belongs to the current preset's physical knobs.
+            let knobs = [self.target[11], self.target[19]];
+            if let (Some(last), Some(context)) = (self.freeze_knobs, &mut self.frozen) {
+                for i in 0..2 {
+                    context[i + 1] = (context[i + 1] + (knobs[i] - last[i]) * 0.01).clamp(0., 1.);
+                }
+            }
+            self.freeze_knobs = Some(knobs);
         } else {
+            self.freeze_knobs = None;
             self.frozen = None;
             self.restored = None;
         }
@@ -194,3 +209,6 @@ impl Engine {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod measurements;

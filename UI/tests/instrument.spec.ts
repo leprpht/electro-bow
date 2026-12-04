@@ -132,6 +132,18 @@ test("sample lifecycle uses the native chooser, revisioned waveform, cancellatio
   await a.getByRole("slider", { name: "Sample A Position", exact: true }).press("End");
   await expect(a.locator(".play-position")).toHaveAttribute("style", "left: 100%;");
   await page.evaluate(() => {
+    window.__testBridge.state.readCenters = [0.375, -1];
+    window.__testBridge.emit(window.__testBridge.state);
+  });
+  await expect(a.locator(".play-position")).toHaveAttribute("style", "left: 37.5%;");
+  const level = a.getByRole("slider", { name: "Sample A Level" });
+  await level.press("End");
+  await expect(level).toHaveAttribute("aria-valuetext", "8.0 dB");
+  await level.press("Home");
+  await expect(level).toHaveAttribute("aria-valuetext", "−∞ dB");
+  await level.dblclick();
+  await expect(level).toHaveAttribute("aria-valuetext", "0.0 dB");
+  await page.evaluate(() => {
     for (let i = 0; i < 5; i++) window.__testBridge.emit(window.__testBridge.state);
   });
   await expect

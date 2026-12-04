@@ -28,7 +28,7 @@ def main():
     manifest = (bundle / "Contents/Resources/moduleinfo.json").read_text(encoding="utf-8")
     # Steinberg's manifest writer emits trailing commas. Check its identity fields
     # directly, preserving the SDK-generated file byte-for-byte in the archive.
-    for field, value in (("Name", name), ("Vendor", "Unholy People"), ("Version", "2.0.0")):
+    for field, value in (("Name", name), ("Vendor", "Unholy People"), ("Version", "2.0.1")):
         if not re.search(rf'"{field}"\s*:\s*"{re.escape(value)}"', manifest):
             parser.error(f"Unexpected {field} in VST3 manifest")
     if args.platform == "macos":

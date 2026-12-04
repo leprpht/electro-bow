@@ -22,11 +22,11 @@ const help: Record<string, string> = {
   gPersistence: "Time to hold activity before release begins.",
   GrainSize: "Duration of each grain.",
   Density: "Base number of grain events per second.",
-  Position: "Starting region in the sample.",
-  Drift: "Movement around the selected region.",
-  Overlap: "Amount of overlap between grain layers.",
+  Position: "Center of the source region. Turning Position moves a frozen region.",
+  Drift: "Travel around the selected region. Freeze pauses drift.",
+  Overlap: "Stagger companion grains and broaden their windows.",
   Texture: "Variation in granular activity.",
-  Release: "Release of new grains for this sample.",
+  Release: "Multiplier of global Release for new grains in this sample.",
   Level: "Output level of this sample.",
 };
 function App() {
@@ -76,7 +76,11 @@ function App() {
             slot={slot}
             sample={state.samples[slot]}
             connected={connected}
-            position={state.parameters[slotId(slot, "Position")]}
+            position={
+              state.readCenters && state.readCenters[slot] >= 0
+                ? 100 * state.readCenters[slot]
+                : state.parameters[slotId(slot, "Position")]
+            }
           >
             {slotControls.map((control) => {
               const id = slotId(slot, control);

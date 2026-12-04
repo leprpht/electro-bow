@@ -130,7 +130,8 @@ fn controls_change_cadence_window_and_concurrent_grain_count_independently() {
     assert_eq!(long.0, sparse.0);
     assert!(long.1 > 3 * sparse.1);
     let stressed = measure(50., 100., 750.);
-    assert!(stressed.1 / 24000 > 35);
+    // Full intensity asks for 150 arrivals/s and 112.5 steady-state voices.
+    assert!(stressed.0 >= 290 && stressed.1 / 24000 > 85);
 }
 
 #[test]
@@ -369,6 +370,8 @@ fn invalid_ffi_inputs_are_rejected_without_processing_and_block_partitions_match
 fn level_automation_is_smoothed_and_does_not_change_admissions() {
     fn sweep(mute: bool) -> (Vec<f32>, u64) {
         let mut p = frozen();
+        // Keep this gain-ramp measurement below the linked headroom protector.
+        p[16] = 18.;
         p[9] = 550.;
         p[10] = 50.;
         p[13] = 100.;
@@ -396,6 +399,9 @@ fn position_drift_and_texture_select_different_material_without_linking_slots() 
         let mut p = defaults();
         p[0] = 10.;
         p[6] = 0.;
+        // Isolate slot routing below the deliberately stereo-linked mix protector.
+        p[16] = 30.;
+        p[24] = 30.;
         p[11] = 40.;
         p[12] = drift;
         p[14] = texture;
@@ -467,4 +473,59 @@ fn replacing_a_sounding_sample_crossfades_before_deferred_reclamation() {
     assert!(last > 0.1);
     assert!(after[..512].windows(2).all(|s| (s[1] - s[0]).abs() < 0.005));
     assert!(after[18000..].iter().all(|s| *s < -0.02));
+}
+
+#[test]
+fn overlapping_grains_retain_the_harmonics_of_the_source_with_live_guitar_input() {
+    let source_rate = 44100.;
+    for host in [32000., 48000.] {
+        let mut p = defaults();
+        p[9] = 550.;
+        p[10] = 43.;
+        p[13] = 85.;
+        for guitar in [82.4, 329.6] {
+            let mut sample = constant(source_rate, 1., 1);
+            for (i, x) in sample.channel_mut(0).unwrap().iter_mut().enumerate() {
+                let phase = std::f64::consts::TAU * 220. * i as f64 / source_rate;
+                *x = (0.4 * phase.sin() + 0.25 * (2. * phase).sin()) as f32;
+            }
+            let mut e = setup(host, Some(sample), &p);
+            let wet: Vec<_> = (0..2 * host as usize)
+                .map(|i| {
+                    let dry =
+                        (0.15 * (std::f64::consts::TAU * guitar * i as f64 / host).sin()) as f32;
+                    e.frame([dry; 2], false)[0] - dry
+                })
+                .skip(host as usize)
+                .collect();
+            // Phase can vary between grains. Compare narrow-band energy across
+            // the steady-state cloud in short windows so a phase change cannot cancel a tone.
+            let band_energy = |hz: f64| {
+                let size = (host * 0.25) as usize;
+                wet.chunks_exact(size)
+                    .map(|block| {
+                        let mut re = 0.;
+                        let mut im = 0.;
+                        for (n, &x) in block.iter().enumerate() {
+                            let phase = std::f64::consts::TAU * n as f64;
+                            let window = 0.5 - 0.5 * (phase / size as f64).cos();
+                            let (s, c) = (phase * hz / host).sin_cos();
+                            re += f64::from(x) * window * c;
+                            im += f64::from(x) * window * s;
+                        }
+                        re * re + im * im
+                    })
+                    .sum::<f64>()
+            };
+            for harmonic in [220., 440.] {
+                let power = band_energy(harmonic);
+                assert!(power > 0.01);
+                assert!(
+                    power > 8. * band_energy(harmonic * 2_f64.powf(-1. / 12.)),
+                    "lower neighbor near {harmonic} Hz at host {host}, guitar {guitar}"
+                );
+                assert!(power > 8. * band_energy(harmonic * 2_f64.powf(1. / 12.)));
+            }
+        }
+    }
 }
