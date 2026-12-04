@@ -95,9 +95,12 @@ class EditorSmokeTests final : public juce::JUCEApplication,
         double value;
     };
 
-    static constexpr KnobEdit edits[] = {{"gAttack", 172},        {"gSustain", 78},
-                                         {"gAttackResponse", 26}, {"aDensity", 18},
-                                         {"bTexture", 52},        {"gSensitivity", 64}};
+    static constexpr KnobEdit edits[] = {
+        {"gAttack", 172},    {"gSustain", 78}, {"gAttackResponse", 26}, {"gSensitivity", 64},
+        {"aGrainSize", 320}, {"aDensity", 18}, {"aPosition", 64},       {"aDrift", 28},
+        {"aOverlap", 62},    {"aTexture", 84}, {"aRelease", 72},        {"aLevel", 220},
+        {"bGrainSize", 360}, {"bDensity", 32}, {"bPosition", 76},       {"bDrift", 38},
+        {"bOverlap", 82},    {"bTexture", 52}, {"bRelease", 68},        {"bLevel", 240}};
     double editValue(const KnobEdit& edit) const {
         return completedLoads == 0 ? edit.value : edit.value * 0.5;
     }

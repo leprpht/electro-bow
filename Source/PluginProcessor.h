@@ -76,6 +76,7 @@ class ElectroBowAudioProcessor final : public juce::AudioProcessor {
     std::array<float, 3> previousCapture{-1.0f, 0.0f, 0.0f};
     std::atomic<uint32_t> consumed{0};
     std::atomic<float> inputLevel{0};
+    std::array<std::atomic<float>, 2> readCenters{-1.0f, -1.0f};
     juce::AudioBuffer<float> dryScratch;
     juce::SmoothedValue<float> bypassMix;
     bool prepared = false;

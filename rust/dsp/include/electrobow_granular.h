@@ -47,6 +47,9 @@ EbSample* eb_granular_swap_sample(EbGranular*, int32_t slot, EbSample* next);
 int32_t eb_granular_process(EbGranular*, float* const* in_out, int32_t channels, int32_t frames,
                             const float* values);
 
+/* Normalized center of the last launched grain, or -1 before the first launch. */
+float eb_granular_read_center(const EbGranular*, int32_t slot);
+
 /* 3 normalized floats: generation strength, region A, region B. set stages a
    context for the next processing call with Freeze on. Grain ages regenerate.
    Get returns 1 only when a valid frozen context is available. */

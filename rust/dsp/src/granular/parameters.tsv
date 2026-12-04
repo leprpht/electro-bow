@@ -15,7 +15,7 @@ aDrift	A Drift	%	0.	100.	14.	1.
 aOverlap	A Overlap	%	0.	100.	35.	1.
 aTexture	A Texture	%	0.	100.	24.	1.
 aRelease	A Release	%	0.	100.	50.	1.
-aLevel	A Level	%	0.	100.	65.	1.
+aLevel	A Level	%	0.	250.	100.	0.5
 bGrainSize	B Grain Size	ms	12.	750.	140.	0.5
 bDensity	B Density	Hz	0.5	50.	13.	0.55
 bPosition	B Position	%	0.	100.	35.	1.
@@ -23,4 +23,4 @@ bDrift	B Drift	%	0.	100.	14.	1.
 bOverlap	B Overlap	%	0.	100.	35.	1.
 bTexture	B Texture	%	0.	100.	24.	1.
 bRelease	B Release	%	0.	100.	50.	1.
-bLevel	B Level	%	0.	100.	65.	1.
+bLevel	B Level	%	0.	250.	100.	0.5

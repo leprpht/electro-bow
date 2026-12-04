@@ -1,10 +1,12 @@
-# ElectroBow Granular 2.0.0
+# ElectroBow Granular 2.0.1
 
 ElectroBow Granular is a VST3 audio effect by Unholy People. Insert it on a mono or stereo guitar track. Select **Sample A** or **Sample B** to import a WAV or MP3, then play. Each slot produces its own cloud of overlapping grains at the original sample pitch. The direct guitar passes through at unity with zero reported latency. Empty slots are silent.
 
 ![ElectroBow Granular with two user-loaded waveforms and Freeze engaged](docs/granular/editor.png)
 
-**Freeze** captures generation strength and the two current source regions. Once engaged, Freeze can sound with the guitar silent. Size, density, overlap, texture and level continue to shape it. Position and drift take effect again when Freeze is released. The DAW must keep processing the effect for its tail to play.
+**Freeze** captures generation strength and the two current source regions. Once engaged, Freeze can sound with the guitar silent. Size, density, overlap, texture and level continue to shape it. Position moves the frozen region manually. Drift resumes when Freeze is released. The DAW must keep processing the effect for its tail to play.
+
+The [2.0.1 audio measurements](docs/granular/quality-2.0.1.md) include matched before-and-after gain budgets, control sweeps and platform verification.
 
 ## Playing the controls
 
@@ -17,7 +19,7 @@ ElectroBow Granular is a VST3 audio effect by Unholy People. Insert it on a mono
 | Grain Size / Density | Grain duration in milliseconds / base arrivals per second at full intensity |
 | Position / Position Drift | Source region shown on the waveform / gradual movement around that region |
 | Overlap / Texture | Additional staggered grains per base interval / local variation in timing, source offset and amplitude |
-| Sample Release / Level | Relative length of this slot's release / this slot's contribution to the mix |
+| Sample Release / Level | 0.25–4× global Release / silence through unity (factory) to +8 dB |
 
 Each slot can be loaded, replaced, cancelled or cleared independently. The editor shows the filename and an overview computed from the decoded audio. The project saves file references, a content fingerprint and the frozen context. Keep the recordings with your project. Use the slot chooser to locate a moved file. A missing recording leaves the direct path available.
 

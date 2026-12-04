@@ -19,14 +19,13 @@ pub extern "C" fn eb_sample_create(rate: f64, frames: u64, channels: i32) -> *mu
 /// Returns null for a null sample or an invalid channel.
 ///
 /// # Safety
-/// A non-null sample must be live and exclusively owned by the caller. Finish
-/// using the plane before requesting another one, publishing the sample, or
-/// destroying it.
+/// A non-null sample must be live and exclusively owned by the caller. Distinct planes can be filled concurrently by the decoder.
+/// Finish decoding before publishing or destroying the sample.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn eb_sample_channel(sample: *mut Sample, channel: i32) -> *mut f32 {
     unsafe { sample.as_mut() }
-        .and_then(|s| s.channel_mut(channel as usize))
-        .map_or(ptr::null_mut(), |c| c.as_mut_ptr())
+        .and_then(|s| s.channel_ptr(channel as usize))
+        .unwrap_or(ptr::null_mut())
 }
 /// # Safety
 /// Supply null or transfer an exclusively owned sample off the audio thread.
@@ -207,4 +206,16 @@ pub unsafe extern "C" fn eb_granular_process(
         }
     }
     1
+}
+
+/// Returns the normalized center of the most recently launched grain, or -1.
+///
+/// # Safety
+/// Query a live serialized engine from the processing thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn eb_granular_read_center(engine: *const Engine, slot: i32) -> f32 {
+    unsafe { engine.as_ref() }
+        .and_then(|e| e.layers.get(slot as usize))
+        .and_then(|layer| layer.read_center)
+        .unwrap_or(-1.)
 }

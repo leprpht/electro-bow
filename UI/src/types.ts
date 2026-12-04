@@ -44,6 +44,7 @@ export type Sample = {
   channels: number;
 };
 export type PluginState = {
+  readCenters?: [number, number];
   parameters: Record<ParameterId, number>;
   samples: [Sample, Sample];
 };
@@ -119,5 +120,14 @@ export function readState(raw: unknown): PluginState | null {
     if (typeof value !== "number" || !Number.isFinite(value)) return null;
     parameters[id] = Math.max(minimum, Math.min(maximum, value));
   }
-  return { parameters, samples: [raw.samples[0], raw.samples[1]] };
+  const centers = raw.readCenters;
+  const readCenters: [number, number] | undefined =
+    Array.isArray(centers) &&
+    centers.length === 2 &&
+    centers.every(
+      (v) => typeof v === "number" && Number.isFinite(v) && (v === -1 || (v >= 0 && v <= 1)),
+    )
+      ? [centers[0], centers[1]]
+      : undefined;
+  return { parameters, readCenters, samples: [raw.samples[0], raw.samples[1]] };
 }

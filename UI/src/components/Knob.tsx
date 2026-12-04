@@ -31,12 +31,17 @@ export function Knob({
   const span = spec.maximum - spec.minimum;
   const step = spec.unit === "ms" ? 1 : 0.1;
   const fraction = ((value - spec.minimum) / span) ** spec.skew;
-  const formatted =
-    spec.unit === "Hz"
-      ? `${Number(value.toFixed(1))} grains/s`
-      : spec.unit === "%"
-        ? `${Number(value.toFixed(1))}%`
-        : `${Math.round(value)} ms`;
+  const formatted = id.endsWith("Level")
+    ? value === 0
+      ? "−∞ dB"
+      : `${(20 * Math.log10(value / 100)).toFixed(1)} dB`
+    : id === "aRelease" || id === "bRelease"
+      ? `${(2 ** (value * 0.04 - 2)).toFixed(2)}×`
+      : spec.unit === "Hz"
+        ? `${Number(value.toFixed(1))} grains/s`
+        : spec.unit === "%"
+          ? `${Number(value.toFixed(1))}%`
+          : `${Math.round(value)} ms`;
   function atomicChange(next: number) {
     onGesture(id, true);
     onChange(id, next);
