@@ -90,6 +90,8 @@ impl Instrument {
         self.levels[0].max(self.levels[1]) as f32
     }
 
+    /// Splits one input channel into prepared scratch storage and updates its
+    /// meter from sanitized samples before any effect is applied.
     pub(crate) fn ingest(&mut self, ch: usize, input: &[f32]) {
         let level = &mut self.levels[ch];
         self.split.split_channel_observing(ch, input, |sample| {
@@ -97,6 +99,8 @@ impl Instrument {
         });
     }
 
+    /// Renders the block already staged by `ingest` for every channel. Staging
+    /// all inputs first lets the host reuse its input buffers for output.
     pub(crate) fn render(&mut self, channels: &mut [&mut [f32]], controls: InstrumentControls) {
         self.effect.process(&self.split.bands, channels, controls);
         self.output.process(channels, controls.out);

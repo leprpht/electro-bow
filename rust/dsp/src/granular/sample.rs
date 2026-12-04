@@ -31,6 +31,8 @@ impl Sample {
         })
     }
 
+    /// Gives the decoder access to the source frames while retaining the zero
+    /// padding used by the interpolation filter.
     pub fn channel_mut(&mut self, ch: usize) -> Option<&mut [f32]> {
         if ch >= self.channels {
             return None;
@@ -39,6 +41,8 @@ impl Sample {
         Some(&mut self.data[first..first + self.frames])
     }
 
+    /// Reads a stereo frame at a position in source frames. Mono produces the
+    /// same value in both lanes. An absent filter selects the integer-frame path.
     #[inline]
     pub fn read(&self, pos: f64, table: Option<&Band>) -> [f32; 2] {
         let index = (pos as usize).min(self.frames - 1) + TAPS;
@@ -120,6 +124,9 @@ pub fn filters() -> &'static [Band] {
     })
 }
 
+/// Chooses a filter for the number of source frames advanced per host frame.
+/// Unity step uses direct reads. Downsampling rounds toward a lower cutoff,
+/// bounded by the lowest available band.
 pub fn select_filter(tables: &'static [Band], step: f64) -> Option<&'static Band> {
     if step == 1. {
         return None;

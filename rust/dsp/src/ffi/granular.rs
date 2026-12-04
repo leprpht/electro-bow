@@ -3,16 +3,25 @@
 use crate::granular::{COUNT, Descriptor, Engine, PARAMETERS, Sample};
 use std::{ptr, slice};
 
+/// Returns a pointer to a static descriptor for a zero-based control index, or null.
 #[unsafe(no_mangle)]
 pub extern "C" fn eb_granular_parameter(index: i32) -> *const Descriptor {
     PARAMETERS.get(index as usize).map_or(ptr::null(), |p| p)
 }
+/// Allocates zeroed planar storage at the source sample rate, in Hz.
+/// The caller owns the returned handle until publication or destruction.
+/// Invalid dimensions and allocation failure return null.
 #[unsafe(no_mangle)]
 pub extern "C" fn eb_sample_create(rate: f64, frames: u64, channels: i32) -> *mut Sample {
     Sample::new(rate, frames, channels).map_or(ptr::null_mut(), |s| Box::into_raw(Box::new(s)))
 }
+/// Borrows the writable audio frames of one zero-based channel for decoding.
+/// Returns null for a null sample or an invalid channel.
+///
 /// # Safety
-/// Caller exclusively owns the sample during access and publication.
+/// A non-null sample must be live and exclusively owned by the caller. Finish
+/// using the plane before requesting another one, publishing the sample, or
+/// destroying it.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn eb_sample_channel(sample: *mut Sample, channel: i32) -> *mut f32 {
     unsafe { sample.as_mut() }
@@ -27,10 +36,15 @@ pub unsafe extern "C" fn eb_sample_destroy(sample: *mut Sample) {
         drop(unsafe { Box::from_raw(sample) });
     }
 }
+/// Creates an engine at the host sample rate, in Hz, or returns null for an
+/// unsupported rate. Call off the audio thread to initialize the filter tables.
 #[unsafe(no_mangle)]
 pub extern "C" fn eb_granular_create(rate: f64) -> *mut Engine {
     Engine::new(rate).map_or(ptr::null_mut(), |e| Box::into_raw(Box::new(e)))
 }
+/// Sets the host sample rate and resets stream history while keeping loaded
+/// samples. Returns 1 on success and 0 for a null engine or unsupported rate.
+///
 /// # Safety
 /// Supply null or an exclusively borrowed engine off the audio thread.
 #[unsafe(no_mangle)]
@@ -53,9 +67,13 @@ pub unsafe extern "C" fn eb_granular_destroy(engine: *mut Engine) {
         drop(unsafe { Box::from_raw(engine) });
     }
 }
+/// Replaces a zero-based slot's source. A null `next` clears the slot.
+/// Returns the previous source, or returns `next` if the engine or slot is invalid.
+///
 /// # Safety
-/// Serialize engine access. Transfer exclusive sample ownership (or null). The
-/// returned allocation belongs to the caller and must be reclaimed off-thread.
+/// Serialize access to a non-null live engine. A non-null `next` must be a live
+/// sample handle exclusively owned by the caller, with all decoder access finished.
+/// Any returned allocation belongs to the caller for off-thread reclamation.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn eb_granular_swap_sample(
     engine: *mut Engine,
@@ -84,8 +102,11 @@ pub unsafe extern "C" fn eb_granular_clear_freeze(engine: *mut Engine) {
         e.clear_freeze();
     }
 }
+/// Copies the pending or active Freeze context as intensity, slot A position,
+/// and slot B position. Returns 1 if it writes a context and 0 otherwise.
+///
 /// # Safety
-/// Pass a live serialized handle and three writable floats.
+/// Pass a live serialized handle and three writable floats disjoint from the engine.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn eb_granular_get_freeze(engine: *const Engine, context: *mut f32) -> i32 {
     let Some(e) = (unsafe { engine.as_ref() }) else {
@@ -100,8 +121,12 @@ pub unsafe extern "C" fn eb_granular_get_freeze(engine: *const Engine, context: 
     unsafe { ptr::copy_nonoverlapping(c.as_ptr(), context, 3) };
     1
 }
+/// Stages a saved context for the next control tick. All three values must be
+/// in 0..=1. The global Freeze parameter determines whether the context takes
+/// effect. Returns 1 if accepted.
+///
 /// # Safety
-/// Pass a live serialized handle and three readable normalized floats.
+/// Pass a live serialized handle and three readable floats disjoint from the engine.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn eb_granular_set_freeze(engine: *mut Engine, context: *const f32) -> i32 {
     let Some(e) = (unsafe { engine.as_mut() }) else {
@@ -117,9 +142,16 @@ pub unsafe extern "C" fn eb_granular_set_freeze(engine: *mut Engine, context: *c
     e.restored = Some(ctx);
     1
 }
+/// Adds the granular layers in place to mono or stereo audio. Pass the control
+/// values in descriptor order and in their physical units. Returns 1 on success.
+/// With zero frames, finite controls are validated without advancing the engine.
+///
 /// # Safety
-/// Supply 25 readable floats and, for nonempty blocks, one or two disjoint
-/// channel spans. Arrays and audio cannot alias the engine or its owned sample storage.
+/// Serialize access to a live, non-null engine. Supply 25 readable floats and,
+/// for nonempty blocks, a readable array of `channels` pointers. Each pointer
+/// must address `frames` initialized, writable floats. The channel spans must
+/// be disjoint from each other, the control array, and the pointer array.
+/// All caller buffers must be disjoint from the engine and its owned samples.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn eb_granular_process(
     engine: *mut Engine,

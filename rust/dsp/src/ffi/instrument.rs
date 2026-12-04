@@ -30,6 +30,9 @@ pub unsafe extern "C" fn eb_instrument_reset(handle: *mut Instrument) {
     }
 }
 
+/// Returns the peak envelope measured before the effect, with the louder
+/// channel driving the meter. A null handle returns zero.
+///
 /// # Safety
 /// Supply null or a live handle with serialized access.
 #[unsafe(no_mangle)]
@@ -37,10 +40,15 @@ pub unsafe extern "C" fn eb_instrument_input_level(handle: *const Instrument) ->
     unsafe { handle.as_ref() }.map_or(0.0, Instrument::input_level)
 }
 
+/// Processes up to the prepared block capacity using one control snapshot.
+/// Returns 1 on success and 0 for rejected arguments. A zero-frame block with
+/// finite controls succeeds without requiring audio buffers.
+///
 /// # Safety
-/// Serialize access to the live handle. Supply one pointer per prepared channel in each
-/// array, valid for the frame count. Output channels must be disjoint. Audio may be
-/// in-place but must not overlap the handle or the pointer arrays.
+/// Serialize access to the live handle. For nonempty blocks, supply one pointer
+/// per prepared channel in each array, valid for the frame count. Output channels
+/// must be disjoint. Audio may be in-place but must not overlap the handle or the
+/// pointer arrays.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn eb_instrument_process(
     handle: *mut Instrument,

@@ -110,6 +110,8 @@ fn automating_attack_in_silence_engages_the_next_swell_and_releases_smoothly() {
     );
 }
 
+/// Renders the mono split, swell, and recombination path at 48 kHz.
+/// One processor retains its history across chunks so tests can vary block size.
 fn shaped(signal: &[f32], amount: f64, scale: f32, chunk: usize) -> Vec<f32> {
     let mut bank = FilterBank::new(48000.0, chunk, 1).unwrap();
     let mut result = Vec::new();

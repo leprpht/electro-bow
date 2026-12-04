@@ -57,6 +57,10 @@ impl Attack {
         self.initialized = false;
     }
 
+    /// Shapes the first `samples` frames in place across one or two channels.
+    /// Each crossover pair shares one gain envelope across its active channels,
+    /// so the stereo balance is preserved and bass and treble can swell independently.
+    /// `milliseconds` is the nominal time to reach 90% of a step.
     pub fn process(
         &mut self,
         bands: &mut [[Vec<f32>; 2]; 4],
