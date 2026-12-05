@@ -1,4 +1,4 @@
-# ElectroBow Granular 2.0.2
+# ElectroBow Granular 2.0.3
 
 ElectroBow Granular is a VST3 audio effect by Unholy People. Insert it on a mono or stereo guitar track. Select **Sample A** or **Sample B** to import a WAV or MP3, then play. Each slot produces its own cloud of overlapping grains at the original sample pitch. The direct guitar passes through at unity with zero reported latency. Empty slots are silent.
 

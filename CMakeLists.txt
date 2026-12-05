@@ -1,7 +1,7 @@
 # ElectroBow Granular VST3 and regression targets
 cmake_minimum_required(VERSION 3.22)
 
-project(ElectroBow VERSION 2.0.2)
+project(ElectroBow VERSION 2.0.3)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 

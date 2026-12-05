@@ -5,6 +5,18 @@ All notable changes to ElectroBow are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.3] - 2026-12-05
+
+### Fixed
+
+- Removed the focus outline during pointer adjustment of rotary knobs. Keyboard focus and the numerical value readout remain visible during their respective interactions.
+- The editor displays restored host parameter values and Freeze state from its first panel render.
+
+### Changed
+
+- Reduced editor startup time and idle work by skipping duplicate native state messages and avoiding renders of unchanged knobs.
+- Reduced parameter acknowledgment payloads while preserving host automation gestures and every parameter write. [Editor performance report](https://github.com/leprpht/electro-bow/blob/v2.0.3/docs/granular/editor-startup-2.0.2.pdf)
+
 ## [2.0.2] - 2026-12-05
 
 ### Changed
