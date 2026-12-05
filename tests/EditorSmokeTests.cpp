@@ -17,6 +17,7 @@ class EditorSmokeTests final : public juce::JUCEApplication,
     }
 
     void initialise(const juce::String& args) override {
+        compareReplies = args.trim() == "--compare-replies";
         driveFileDialogs = args.trim() == "--file-dialogs";
         std::cout << "Native picker mode: " << (driveFileDialogs ? "on" : "off") << std::endl;
         processor = std::make_unique<ElectroBowAudioProcessor>();
@@ -47,7 +48,11 @@ class EditorSmokeTests final : public juce::JUCEApplication,
         // React page cannot pass. Reopening also checks browser teardown/reuse.
         processor->setUiParameter("gSensitivity", completedLoads == 0 ? 73.0f : 29.0f);
         processor->setUiParameter("gFreeze", completedLoads == 0 ? 0.0f : 1.0f);
-        editor = std::make_unique<ElectroBowAudioProcessorEditor>(*processor);
+        openedAt = juce::Time::getMillisecondCounterHiRes();
+        editor.reset(processor->createEditor());
+        const auto constructed = juce::Time::getMillisecondCounterHiRes();
+        std::cout << "open-start-ms " << juce::String(openedAt, 3) << " constructor-ms "
+                  << juce::String(constructed - openedAt, 3) << std::endl;
         editor->addToDesktop(juce::ComponentPeer::windowIsTemporary);
         editor->setVisible(true);
         browser = nullptr;
@@ -64,13 +69,14 @@ class EditorSmokeTests final : public juce::JUCEApplication,
         std::cout << "Editor open " << completedLoads + 1 << ": browser component "
                   << (browser != nullptr ? "created" : "unavailable") << std::endl;
 
+        automationSent = automationVerified = false;
+        reportedEdits = false;
         ready = false;
         uiChangeRequested = false;
         evaluationPending = false;
         // A cold WebView2 profile can take longer than 20 seconds to load on
         // hosted Windows runners. Keep checking the actual UI and native bridge
         // throughout this budget; a blank page must still fail the test.
-        openedAt = juce::Time::getMillisecondCounterHiRes();
 #if JUCE_WINDOWS
         deadline = openedAt + 60000.0;
 #else
@@ -96,6 +102,7 @@ class EditorSmokeTests final : public juce::JUCEApplication,
     };
 
     static constexpr KnobEdit edits[] = {
+        {"gRelease", 160},   {"gTail", 432},   {"gDynamics", 86},       {"gPersistence", 380},
         {"gAttack", 172},    {"gSustain", 78}, {"gAttackResponse", 26}, {"gSensitivity", 64},
         {"aGrainSize", 320}, {"aDensity", 18}, {"aPosition", 64},       {"aDrift", 28},
         {"aOverlap", 62},    {"aTexture", 84}, {"aRelease", 72},        {"aLevel", 220},
@@ -129,8 +136,40 @@ class EditorSmokeTests final : public juce::JUCEApplication,
 
     void timerCallback() override {
         if (ready) {
+            if (!automationVerified) {
+                if (juce::Time::getMillisecondCounterHiRes() > deadline) {
+                    lastResult = "Host automation did not reach the open editor";
+                    finish(false);
+                    return;
+                }
+                if (!automationSent) {
+                    for (auto* control : processor->getParameters())
+                        if (auto* parameter = dynamic_cast<juce::RangedAudioParameter*>(control);
+                            parameter && parameter->paramID == "gSensitivity")
+                            parameter->setValueNotifyingHost(parameter->convertTo0to1(81.0f));
+                    automationSent = true;
+                }
+                if (!evaluationPending) {
+                    evaluationPending = true;
+                    browser->evaluateJavascript(
+                        "Number(document.querySelector('#gSensitivity')?.value) === 81",
+                        [this](auto result) {
+                            evaluationPending = false;
+                            if (const auto* value = result.getResult())
+                                automationVerified = static_cast<bool>(*value);
+                        });
+                }
+                return;
+            }
             if (!uiChangeRequested) {
                 uiChangeRequested = true;
+                // Exercise the compatibility path on the first diagnostic open
+                // and the small acknowledgement on the second, using the same UI.
+                if (compareReplies && completedLoads == 0)
+                    browser->evaluateJavascript(
+                        "window.__JUCE__.initialisationData.__juce__functions = "
+                        "window.__JUCE__.initialisationData.__juce__functions.filter(n => n !== "
+                        "'setParameterValue')");
                 juce::Array<juce::var> values;
                 for (const auto& edit : edits)
                     values.add(juce::var(juce::Array<juce::var>{juce::var(edit.parameter),
@@ -162,13 +201,36 @@ class EditorSmokeTests final : public juce::JUCEApplication,
                 const auto value = static_cast<double>(parameters.getProperty(edit.parameter, -1));
                 if (std::abs(value - editValue(edit)) > 0.0001) {
                     if (juce::Time::getMillisecondCounterHiRes() > deadline) {
-                        lastResult = juce::String("Editor write did not reach ") + edit.parameter;
+                        lastResult = juce::String("Editor write did not reach ") + edit.parameter +
+                                     " expected " + juce::String(editValue(edit), 6) + " got " +
+                                     juce::String(value, 6);
                         finish(false);
                     }
                     return;
                 }
             }
 
+            if (compareReplies && !reportedEdits) {
+                if (evaluationPending)
+                    return;
+                evaluationPending = true;
+                browser->evaluateJavascript("window.editorCounts", [this](auto result) {
+                    evaluationPending = false;
+                    if (const auto* data = result.getResult();
+                        data && data->isObject() && static_cast<int>((*data)["edits"]) == 25 &&
+                        static_cast<int>((*data)["pending"]) == 0) {
+                        std::cout << "edit-profile " << juce::JSON::toString(*data, true)
+                                  << std::endl;
+                        reportedEdits = true;
+                    } else if (juce::Time::getMillisecondCounterHiRes() > deadline) {
+                        lastResult = "Missing diagnostic edit acknowledgements";
+                        finish(false);
+                    }
+                });
+                return;
+            }
+            std::cout << "edits-confirmed-ms "
+                      << juce::Time::getMillisecondCounterHiRes() - openedAt << std::endl;
             if (++completedLoads == 2) {
                 const bool audible = !driveFileDialogs || importedSlotsRender();
                 if (!audible)
@@ -233,6 +295,12 @@ class EditorSmokeTests final : public juce::JUCEApplication,
                     url: location.href,
                     documentState: document.readyState,
                     html: document.documentElement.outerHTML.slice(0, 1200),
+                    timing: {
+                        marks: Object.fromEntries(performance.getEntriesByType('mark').map(e => [e.name, e.startTime])),
+                        paints: Object.fromEntries(performance.getEntriesByType('paint').map(e => [e.name, e.startTime])),
+                        navigation: performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd,
+                        counts: window.editorCounts
+                    },
                     resources: performance.getEntriesByType('resource').map(entry => ({
                         name: entry.name,
                         duration: entry.duration,
@@ -241,6 +309,9 @@ class EditorSmokeTests final : public juce::JUCEApplication,
                     text: document.body ? document.body.innerText.slice(0, 200) : '',
                     sliders: document.querySelectorAll('input[type="range"]').length,
                     connected: document.querySelector('[data-connection]')?.textContent === "Connected",
+                    viewport: [innerWidth, innerHeight],
+                    layout: [document.documentElement, document.body, document.querySelector('#root'), shell]
+                        .map(el => el && [el.clientWidth, el.clientHeight, getComputedStyle(el).width]),
                     width: shell?.clientWidth,
                     character: character ? character.value : ''
                 };
@@ -251,6 +322,23 @@ class EditorSmokeTests final : public juce::JUCEApplication,
             if (const auto* value = result.getResult()) {
                 ready = fileChangeNotified && static_cast<bool>(value->getProperty("ready", false));
                 lastResult = juce::JSON::toString(*value);
+                if (ready) {
+                    // A tiny second round trip brackets performance.now() in the native clock.
+                    // Midpoint alignment is uncertain by at most half the measured round trip.
+                    const auto sent = juce::Time::getMillisecondCounterHiRes() - openedAt;
+                    std::cout << "ready-observed-ms " << sent << " browser-timing "
+                              << juce::JSON::toString((*value)["timing"], true) << " resources "
+                              << juce::JSON::toString((*value)["resources"], true) << std::endl;
+                    browser->evaluateJavascript("performance.now()", [this, sent](auto sample) {
+                        if (auto* now = sample.getResult()) {
+                            const auto received =
+                                juce::Time::getMillisecondCounterHiRes() - openedAt;
+                            std::cout << "navigation-origin-ms "
+                                      << (sent + received) * 0.5 - static_cast<double>(*now)
+                                      << " uncertainty-ms " << (received - sent) * 0.5 << std::endl;
+                        }
+                    });
+                }
             } else if (const auto* error = result.getError()) {
                 lastResult = error->message;
             }
@@ -258,12 +346,13 @@ class EditorSmokeTests final : public juce::JUCEApplication,
     }
 
     std::unique_ptr<ElectroBowAudioProcessor> processor;
-    std::unique_ptr<ElectroBowAudioProcessorEditor> editor;
+    std::unique_ptr<juce::AudioProcessorEditor> editor;
     juce::WebBrowserComponent* browser = nullptr;
     double deadline = 0.0;
     double openedAt = 0.0;
     int completedLoads = 0;
-    bool driveFileDialogs = false;
+    bool driveFileDialogs = false, compareReplies = false, reportedEdits = false;
+    bool automationSent = false, automationVerified = false;
     bool fileChangeNotified = false;
     bool ready = false;
     bool uiChangeRequested = false;

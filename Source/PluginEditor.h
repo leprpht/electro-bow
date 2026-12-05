@@ -18,6 +18,10 @@ class ElectroBowAudioProcessorEditor : public juce::AudioProcessorEditor, privat
   private:
     ElectroBowAudioProcessor& processorRef;
     std::unique_ptr<juce::WebBrowserComponent> webComponent;
+    // Per-document change detection is negotiated by the bundled frontend.
+    // Legacy callers continue receiving their regular full-state events.
+    bool changesOnly = false;
+    std::optional<ElectroBowAudioProcessor::UiSnapshot> lastState;
     juce::Label browserError;
     std::array<std::unique_ptr<juce::FileChooser>, 2> choosers;
     void chooseSample(int slot);

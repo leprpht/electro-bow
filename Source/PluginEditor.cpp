@@ -1,10 +1,28 @@
 #include "PluginEditor.h"
+#include "EditorProfile.h"
 
 #include <ElectroBowWebUIData.h>
 
 #include <cstring>
 
 namespace {
+// A page with only an event subscriber still gets the legacy heartbeat. Waiting
+// until its document exists avoids queueing state into an initializing WebView.
+class EditorBrowser final : public juce::WebBrowserComponent {
+  public:
+    EditorBrowser(const Options& options, std::function<void()> loaded)
+        : WebBrowserComponent(options), onLoad(std::move(loaded)) {}
+
+  private:
+    void pageFinishedLoading(const juce::String& url) override {
+        if (url.startsWith(getResourceProviderRoot())) {
+            editorProfileMark("document-loaded");
+            onLoad();
+        }
+    }
+    std::function<void()> onLoad;
+};
+
 std::optional<juce::WebBrowserComponent::Resource> makeResource(const char* resourceName,
                                                                 const char* mimeType) {
     int size = 0;
@@ -16,6 +34,7 @@ std::optional<juce::WebBrowserComponent::Resource> makeResource(const char* reso
     std::vector<std::byte> bytes(static_cast<std::size_t>(size));
     std::memcpy(bytes.data(), data, static_cast<std::size_t>(size));
 
+    editorProfileMark("resource-copy-complete");
     return juce::WebBrowserComponent::Resource{std::move(bytes), mimeType};
 }
 int sampleSlot(const juce::Array<juce::var>& args) {
@@ -33,6 +52,7 @@ bool number(const juce::var& value) {
 
 ElectroBowAudioProcessorEditor::ElectroBowAudioProcessorEditor(ElectroBowAudioProcessor& p)
     : AudioProcessorEditor(&p), processorRef(p) {
+    editorProfileMark("constructor-entry");
     setResizable(true, true);
     setResizeLimits(800, 500, 1982, 1240);
     getConstrainer()->setFixedAspectRatio(1586.0 / 992.0);
@@ -42,28 +62,52 @@ ElectroBowAudioProcessorEditor::ElectroBowAudioProcessorEditor(ElectroBowAudioPr
     addChildComponent(browserError);
     browserError.setBounds(getLocalBounds().reduced(30));
 
+    editorProfileMark("native-setup-done");
+    const auto writeParameter = [this](bool returnState) {
+        return [this, returnState](const juce::Array<juce::var>& args, auto complete) {
+#ifdef ELECTROBOW_PROFILE_EDITOR
+            const auto sent = juce::Time::getMillisecondCounterHiRes();
+#endif
+            if (args.size() == 2 && args[0].isString() && number(args[1])) {
+                processorRef.setUiParameter(args[0].toString(), static_cast<float>(args[1]));
+                lastState.reset(); // Echo host rounding even if the native value stayed equal.
+            }
+            complete(returnState ? processorRef.getUiState() : juce::var{});
+#ifdef ELECTROBOW_PROFILE_EDITOR
+            static thread_local double maxima[] = {-1, -1};
+            editorProfileDuration(returnState ? "snapshot-edit" : "ack-edit", sent,
+                                  maxima[returnState ? 1 : 0]);
+#endif
+        };
+    };
+    const auto readState = [this](bool compact) {
+        return [this, compact](const juce::Array<juce::var>&, auto complete) {
+            editorProfileMark("state-request");
+            if (!isTimerRunning())
+                startTimerHz(15);
+            changesOnly = compact;
+            lastState.reset(); // The first timer tick also reconciles a dropped initial reply.
+            complete(processorRef.getUiState(!compact));
+            editorProfileMark("state-response");
+        };
+    };
     auto options =
         juce::WebBrowserComponent::Options{}
             .withNativeIntegrationEnabled()
-            .withNativeFunction("getPluginState",
-                                [this](const juce::Array<juce::var>&, auto complete) {
-                                    complete(processorRef.getUiState(true));
-                                })
+            .withNativeFunction("getPluginState", readState(false))
+            .withNativeFunction("getEditorState", readState(true))
             .withNativeFunction("setGesture",
                                 [this](const juce::Array<juce::var>& args, auto complete) {
                                     if (args.size() == 2 && args[0].isString() && args[1].isBool())
                                         processorRef.setUiGesture(args[0].toString(),
                                                                   static_cast<bool>(args[1]));
+                                    // A host update masked by an active drag must be delivered
+                                    // again at its end.
+                                    lastState.reset();
                                     complete({});
                                 })
-            .withNativeFunction("setParameter",
-                                [this](const juce::Array<juce::var>& args, auto complete) {
-                                    if (args.size() == 2 && args[0].isString() && number(args[1]))
-                                        processorRef.setUiParameter(args[0].toString(),
-                                                                    static_cast<float>(args[1]));
-
-                                    complete(processorRef.getUiState());
-                                })
+            .withNativeFunction("setParameter", writeParameter(true))
+            .withNativeFunction("setParameterValue", writeParameter(false))
             .withNativeFunction("selectSample",
                                 [this](const juce::Array<juce::var>& args, auto complete) {
                                     const auto slot = sampleSlot(args);
@@ -105,9 +149,17 @@ ElectroBowAudioProcessorEditor::ElectroBowAudioProcessorEditor(ElectroBowAudioPr
 #if JUCE_WINDOWS
     // The default folder is next to the DAW executable, often in Program Files.
     // Keep our browser profile in a writable, plugin-specific local directory.
-    const auto browserData = juce::File::getSpecialLocation(juce::File::windowsLocalAppData)
-                                 .getChildFile("ElectroBow Granular")
-                                 .getChildFile("WebView2");
+    editorProfileMark("profile-directory-start");
+    auto browserData = juce::File::getSpecialLocation(juce::File::windowsLocalAppData)
+                           .getChildFile("ElectroBow Granular")
+                           .getChildFile("WebView2");
+#ifdef ELECTROBOW_PROFILE_EDITOR
+    // An isolated path measures fresh WebView2 profiles without touching the DAW's profile.
+    const auto diagnosticPath =
+        juce::SystemStats::getEnvironmentVariable("ELECTROBOW_WEBVIEW2_PROFILE", {});
+    if (juce::File::isAbsolutePath(diagnosticPath))
+        browserData = juce::File(diagnosticPath);
+#endif
     if (browserData.createDirectory().failed()) {
         browserError.setText("ElectroBow could not create its browser data folder:\n" +
                                  browserData.getFullPathName() +
@@ -117,6 +169,7 @@ ElectroBowAudioProcessorEditor::ElectroBowAudioProcessorEditor(ElectroBowAudioPr
         return;
     }
 
+    editorProfileMark("profile-directory-done");
     options =
         options.withBackend(juce::WebBrowserComponent::Options::Backend::webview2)
             .withWinWebView2Options(
@@ -124,6 +177,7 @@ ElectroBowAudioProcessorEditor::ElectroBowAudioProcessorEditor(ElectroBowAudioPr
 
     // JUCE otherwise silently falls back to IE, which cannot serve our embedded
     // resources or run the React UI. Give the user an actionable native message.
+    editorProfileMark("capability-start");
     if (!juce::WebBrowserComponent::areOptionsSupported(options)) {
         browserError.setText("ElectroBow could not start Microsoft Edge WebView2.\n"
                              "Install or repair the Microsoft Edge WebView2 Evergreen Runtime, "
@@ -132,17 +186,23 @@ ElectroBowAudioProcessorEditor::ElectroBowAudioProcessorEditor(ElectroBowAudioPr
         browserError.setVisible(true);
         return;
     }
+    editorProfileMark("capability-done");
 #endif
 
-    webComponent = std::make_unique<juce::WebBrowserComponent>(options);
+    editorProfileMark("browser-construction-start");
+    webComponent = std::make_unique<EditorBrowser>(options, [this] { startTimerHz(15); });
+    editorProfileMark("browser-constructed");
     addAndMakeVisible(*webComponent);
     webComponent->setBounds(getLocalBounds());
+    editorProfileMark("navigate");
     webComponent->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
-
-    startTimerHz(15);
 }
 
 ElectroBowAudioProcessorEditor::~ElectroBowAudioProcessorEditor() {
+#ifdef ELECTROBOW_PROFILE_EDITOR
+    std::clog << "thread-max-slot-wait-ms metadata " << editorMetadataWaitMs << " waveform "
+              << editorWaveformWaitMs << '\n';
+#endif
     stopTimer();
     for (auto& chooser : choosers)
         chooser.reset();
@@ -162,6 +222,7 @@ ElectroBowAudioProcessorEditor::getResource(const juce::String& url) const {
 
     path = path.upToFirstOccurrenceOf("?", false, false).upToFirstOccurrenceOf("#", false, false);
 
+    editorProfileMark(path.toRawUTF8());
     if (path == "index.html")
         return makeResource("index_html", "text/html");
 
@@ -205,8 +266,15 @@ void ElectroBowAudioProcessorEditor::chooseSample(int slot) {
 }
 
 void ElectroBowAudioProcessorEditor::timerCallback() {
-    if (webComponent != nullptr)
-        webComponent->emitEventIfBrowserIsVisible("pluginState", processorRef.getUiState());
+    if (webComponent == nullptr || !webComponent->isShowing())
+        return;
+
+    auto current = processorRef.getUiSnapshot();
+    if (changesOnly && lastState && *lastState == current)
+        return;
+
+    webComponent->emitEventIfBrowserIsVisible("pluginState", current.toVar());
+    lastState = std::move(current);
 }
 
 void ElectroBowAudioProcessorEditor::paint(juce::Graphics& g) {

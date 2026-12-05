@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from "react";
+import { count, profiling } from "../profile";
+import { memo, useId, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { parameterInfo, type ParameterId } from "../types";
 import * as styles from "../styles/knob.css";
@@ -17,7 +18,7 @@ type KnobProps = ControlProps & {
 const marks = Array.from({ length: 11 }, (_, i) => (i - 5) * 25.4);
 /** The index paints the existing 254-degree sweep from the parameter fraction.
  * Keep visual layers pointer-transparent so the input owns drag, reset and automation. */
-export function Knob({
+export const Knob = memo(function Knob({
   id,
   label,
   accessibleLabel = label,
@@ -26,6 +27,7 @@ export function Knob({
   onChange,
   onGesture,
 }: KnobProps) {
+  if (profiling) count("knob-render");
   const hint = useId();
   const drag = useRef<{ pointerId: number; y: number; fraction: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -81,7 +83,6 @@ export function Knob({
     <div
       className={`relative flex w-full min-w-0 flex-col items-center justify-center self-center ${styles.control}`}
       data-dragging={dragging || undefined}
-      title={description}
     >
       <label htmlFor={id} className={`text-center ${styles.label}`}>
         {label}
@@ -103,6 +104,7 @@ export function Knob({
         <input
           id={id}
           type="range"
+          tabIndex={0}
           className={styles.input}
           data-parameter={id}
           aria-label={accessibleLabel}
@@ -129,4 +131,4 @@ export function Knob({
       </span>
     </div>
   );
-}
+});

@@ -1,3 +1,4 @@
+import { useStartupMarks } from "./profile";
 import * as panel from "./styles/panel.css";
 import * as freeze from "./styles/freeze.css";
 import { InstrumentPanel } from "./components/InstrumentPanel";
@@ -32,7 +33,10 @@ const help: Record<string, string> = {
   Level: "Output level of this sample.",
 };
 function App() {
-  const { state, connected, setParameter, setGesture } = usePluginState();
+  const { state, initialized, connected, setParameter, setGesture } = usePluginState();
+  useStartupMarks(connected);
+  // Embedded controls become editable together once their restored values are known.
+  if (!initialized) return null;
   const frozen = state.parameters.gFreeze >= 0.5;
   function knob(id: ParameterId, label: string, hint: string, accessibleLabel?: string) {
     return (

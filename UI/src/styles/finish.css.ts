@@ -1,8 +1,8 @@
 import { createVar } from "@vanilla-extract/css";
 import grain from "../assets/metal-grain.svg?raw";
 
-/** Shared enamel, engraving and hardware finishes. The bundled grain is a small
- * static tile, so moving a pointer never re-renders a noise filter on the dial. */
+/** Shared enamel, engraving and hardware finishes. The embedded SVG repeats
+ * at its intrinsic size across the faceplate, sample panels and fixed caps. */
 export const finish = {
   ink: "#393533",
   muted: "#5b524b",

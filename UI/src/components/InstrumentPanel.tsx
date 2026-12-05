@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import * as styles from "../styles/panel.css";
 
 const corners = [
@@ -11,10 +11,26 @@ const corners = [
 /** Tailwind places the three control banks and the screen-printed branding.
  * Vanilla Extract supplies their shared metal finish and scalable hardware. */
 export function InstrumentPanel({ children }: { children: ReactNode }) {
+  const shell = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Listen at the document because Tab can enter the panel from the browser
+    // or host. Shift alone must leave a pointer's fine-adjustment gesture alone.
+    function keyboard(event: KeyboardEvent) {
+      if (shell.current && !["Shift", "Control", "Alt", "Meta"].includes(event.key))
+        delete shell.current.dataset.pointerFocus;
+    }
+    document.addEventListener("keydown", keyboard, true);
+    return () => document.removeEventListener("keydown", keyboard, true);
+  }, []);
   return (
     <main
+      ref={shell}
       className={`app-shell relative isolate flex flex-col select-none compact:px-3 compact:py-4 ${styles.shell}`}
       aria-label="Electro-Bow instrument"
+      // Programmatic focus on a range can match :focus-visible even during a drag.
+      onPointerDownCapture={(event) => {
+        event.currentTarget.dataset.pointerFocus = "";
+      }}
     >
       {corners.map((corner) => (
         <i

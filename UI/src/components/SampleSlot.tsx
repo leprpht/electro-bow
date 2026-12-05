@@ -1,3 +1,4 @@
+import { mark, profiling } from "../profile";
 import { useEffect, useState, type ReactNode } from "react";
 import { getWaveform, sampleCommand, type SampleCommand } from "../juce";
 import type { Sample, SlotIndex } from "../types";
@@ -123,6 +124,13 @@ export function SampleSlot({ slot, sample, connected, position, children }: Prop
       >
         {visibleWave && (
           <svg
+            ref={
+              profiling
+                ? (node) => {
+                    if (node) mark("waveform-" + slot);
+                  }
+                : undefined
+            }
             className="absolute inset-x-0 top-[8%] h-[82%] w-full"
             role="img"
             aria-label={`${title} waveform`}

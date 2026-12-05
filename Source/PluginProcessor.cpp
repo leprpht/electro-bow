@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "EditorProfile.h"
 #include "PluginEditor.h"
 
 #include <algorithm>
@@ -211,6 +212,7 @@ double ElectroBowAudioProcessor::getTailLengthSeconds() const {
     return 30.0;
 }
 juce::AudioProcessorEditor* ElectroBowAudioProcessor::createEditor() {
+    editorProfileMark("create-editor");
     return new ElectroBowAudioProcessorEditor(*this);
 }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {
@@ -283,13 +285,34 @@ void ElectroBowAudioProcessor::setStateInformation(const void* data, int bytes) 
     requested.write(context);
 }
 
+ElectroBowAudioProcessor::UiSnapshot ElectroBowAudioProcessor::getUiSnapshot() const {
+    UiSnapshot snapshot;
+    for (size_t i = 0; i < controls.size(); ++i)
+        snapshot.parameters[i] = value(i);
+    for (size_t i = 0; i < readCenters.size(); ++i) {
+        snapshot.centers[i] = readCenters[i].load(std::memory_order_relaxed);
+        snapshot.slots[i] = samples.metadata(static_cast<int>(i));
+    }
+    snapshot.level = inputLevel.load(std::memory_order_relaxed);
+    return snapshot;
+}
+
+bool ElectroBowAudioProcessor::UiSnapshot::operator==(const UiSnapshot& other) const {
+    return parameters == other.parameters && centers == other.centers &&
+           juce::exactlyEqual(level, other.level) && slots == other.slots;
+}
+
 juce::var ElectroBowAudioProcessor::getUiState(bool descriptors) const {
+    return getUiSnapshot().toVar(descriptors);
+}
+
+juce::var ElectroBowAudioProcessor::UiSnapshot::toVar(bool descriptors) const {
     auto* out = new juce::DynamicObject();
     auto* params = new juce::DynamicObject();
     juce::Array<juce::var> descriptions;
-    for (size_t i = 0; i < controls.size(); ++i) {
+    for (size_t i = 0; i < parameters.size(); ++i) {
         const auto& d = *eb_granular_parameter(static_cast<int>(i));
-        params->setProperty(d.id, value(i));
+        params->setProperty(d.id, parameters[i]);
         if (descriptors) {
             auto* p = new juce::DynamicObject();
             p->setProperty("id", juce::String(d.id));
@@ -305,11 +328,9 @@ juce::var ElectroBowAudioProcessor::getUiState(bool descriptors) const {
     out->setProperty("parameters", juce::var(params));
     if (descriptors)
         out->setProperty("descriptors", descriptions);
-    out->setProperty("readCenters",
-                     juce::Array<juce::var>{readCenters[0].load(std::memory_order_relaxed),
-                                            readCenters[1].load(std::memory_order_relaxed)});
-    out->setProperty("inputLevel", inputLevel.load(std::memory_order_relaxed));
-    out->setProperty("samples", juce::Array<juce::var>{samples.uiState(0), samples.uiState(1)});
+    out->setProperty("readCenters", juce::Array<juce::var>{centers[0], centers[1]});
+    out->setProperty("inputLevel", level);
+    out->setProperty("samples", juce::Array<juce::var>{slots[0].toVar(), slots[1].toVar()});
     return juce::var(out);
 }
 void ElectroBowAudioProcessor::setUiParameter(const juce::String& id, float v) {
