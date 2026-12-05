@@ -124,8 +124,8 @@ void check(const juce::File& bundle, const juce::File& frozen, const juce::File&
     juce::OwnedArray<juce::PluginDescription> types;
     format.findAllTypesForFile(types, bundle.getFullPathName());
     require(types.size() == 1 && types[0]->name == "ElectroBow Granular" &&
-                types[0]->manufacturerName == "Unholy People" && types[0]->version == "2.0.1" &&
-                !types[0]->isInstrument,
+                types[0]->manufacturerName == "Unholy People" &&
+                types[0]->version == ELECTROBOW_PACKAGE_VERSION && !types[0]->isInstrument,
             "Unexpected VST3 identity or category");
     auto instance = [&]() {
         auto p = format.createInstanceFromDescription(*types[0], 48000., 128);

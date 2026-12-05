@@ -394,7 +394,8 @@ if(BUILD_TESTING)
     add_executable(ElectroBowPackageTests tools/validation-rs/native/granular.cpp)
     target_compile_features(ElectroBowPackageTests PRIVATE cxx_std_17)
     target_compile_definitions(ElectroBowPackageTests PRIVATE
-        JUCE_PLUGINHOST_VST3=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+        JUCE_PLUGINHOST_VST3=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0
+        ELECTROBOW_PACKAGE_VERSION="${PROJECT_VERSION}")
     target_link_libraries(ElectroBowPackageTests PRIVATE juce::juce_audio_processors_headless juce::juce_audio_formats)
     add_dependencies(ElectroBowPackageTests ElectroBow_VST3)
     get_target_property(_bundle ElectroBow_VST3 JUCE_PLUGIN_ARTEFACT_FILE)

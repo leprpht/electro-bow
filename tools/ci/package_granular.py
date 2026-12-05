@@ -25,10 +25,14 @@ def main():
     binary = bundle / "Contents" / payload
     if not binary.is_file() or not binary.stat().st_size:
         parser.error(f"Missing native payload {binary}")
+    cache = (args.build_dir / "CMakeCache.txt").read_text(encoding="utf-8")
+    version = re.search(r"^CMAKE_PROJECT_VERSION:STATIC=(.+)$", cache, re.MULTILINE)
+    if not version:
+        parser.error("Cannot determine the CMake project version")
     manifest = (bundle / "Contents/Resources/moduleinfo.json").read_text(encoding="utf-8")
     # Steinberg's manifest writer emits trailing commas. Check its identity fields
     # directly, preserving the SDK-generated file byte-for-byte in the archive.
-    for field, value in (("Name", name), ("Vendor", "Unholy People"), ("Version", "2.0.1")):
+    for field, value in (("Name", name), ("Vendor", "Unholy People"), ("Version", version[1])):
         if not re.search(rf'"{field}"\s*:\s*"{re.escape(value)}"', manifest):
             parser.error(f"Unexpected {field} in VST3 manifest")
     if args.platform == "macos":
@@ -39,7 +43,6 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     archive = args.output / f"ElectroBow-Granular-vst3-{args.platform}.zip"
     project = Path(__file__).resolve().parents[2]
-    cache = (args.build_dir / "CMakeCache.txt").read_text(encoding="utf-8")
     match = re.search(r"^JUCE_PATH:PATH=(.+)$", cache, re.MULTILINE)
     if not match:
         parser.error("Cannot locate the JUCE checkout used by this build")
