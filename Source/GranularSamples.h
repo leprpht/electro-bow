@@ -25,7 +25,19 @@ class GranularSamples {
     void clear(int slot);
     void restore(int slot, const SampleReference&);
     SampleReference reference(int slot) const;
-    juce::var uiState(int slot) const;
+    // A bounded copy of published metadata. The message thread serializes it
+    // after releasing the decoder's slot mutex.
+    struct Metadata {
+        juce::String name, status, error;
+        float progress;
+        int revision;
+        juce::int64 frames;
+        double sampleRate;
+        int channels;
+        bool operator==(const Metadata&) const;
+        juce::var toVar() const;
+    };
+    Metadata metadata(int slot) const;
     juce::var waveform(int slot, int revision) const;
     // Serialized with engine lifecycle; only atomic ownership exchanges here.
     void applyPending(EbGranular* engine) noexcept;

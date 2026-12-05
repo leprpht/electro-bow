@@ -1,4 +1,5 @@
 #include "GranularSamples.h"
+#include "EditorProfile.h"
 
 #include <algorithm>
 #include <atomic>
@@ -7,6 +8,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <thread>
+#include <tuple>
 
 namespace {
 constexpr int columns = 256;
@@ -376,23 +378,48 @@ SampleReference GranularSamples::reference(int index) const {
     std::lock_guard lock(slot.mutex);
     return slot.saved;
 }
-juce::var GranularSamples::uiState(int index) const {
+GranularSamples::Metadata GranularSamples::metadata(int index) const {
     const auto& slot = *slots.at(static_cast<size_t>(index));
+#ifdef ELECTROBOW_PROFILE_EDITOR
+    const auto waiting = juce::Time::getMillisecondCounterHiRes();
+#endif
     std::lock_guard lock(slot.mutex);
+#ifdef ELECTROBOW_PROFILE_EDITOR
+    editorProfileWait(waiting, editorMetadataWaitMs);
+#endif
+    return {slot.name,     slot.status,       slot.error,      slot.progress,
+            slot.revision, slot.saved.frames, slot.saved.rate, slot.saved.channels};
+}
+
+bool GranularSamples::Metadata::operator==(const Metadata& other) const {
+    const auto fields = [](const Metadata& m) {
+        return std::tie(m.name, m.status, m.error, m.progress, m.revision, m.frames, m.sampleRate,
+                        m.channels);
+    };
+    return fields(*this) == fields(other);
+}
+
+juce::var GranularSamples::Metadata::toVar() const {
     auto* out = new juce::DynamicObject();
-    out->setProperty("name", slot.name);
-    out->setProperty("status", slot.status);
-    out->setProperty("progress", slot.progress);
-    out->setProperty("error", slot.error);
-    out->setProperty("revision", slot.revision);
-    out->setProperty("frames", static_cast<double>(slot.saved.frames));
-    out->setProperty("sampleRate", slot.saved.rate);
-    out->setProperty("channels", slot.saved.channels);
+    out->setProperty("name", name);
+    out->setProperty("status", status);
+    out->setProperty("progress", progress);
+    out->setProperty("error", error);
+    out->setProperty("revision", revision);
+    out->setProperty("frames", static_cast<double>(frames));
+    out->setProperty("sampleRate", sampleRate);
+    out->setProperty("channels", channels);
     return juce::var(out);
 }
 juce::var GranularSamples::waveform(int index, int revision) const {
     const auto& slot = *slots.at(static_cast<size_t>(index));
+#ifdef ELECTROBOW_PROFILE_EDITOR
+    const auto waiting = juce::Time::getMillisecondCounterHiRes();
+#endif
     std::lock_guard lock(slot.mutex);
+#ifdef ELECTROBOW_PROFILE_EDITOR
+    editorProfileWait(waiting, editorWaveformWaitMs);
+#endif
     juce::Array<juce::var> result;
     if (slot.valid && revision == slot.revision)
         for (int i = 0; i < std::min<juce::int64>(columns, slot.saved.frames); ++i)

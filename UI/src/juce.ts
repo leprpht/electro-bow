@@ -1,3 +1,4 @@
+import { profileEdit, profiling } from "./profile";
 import { getNativeFunction } from "@juce-framework/webview";
 import { readState, type PluginState, type ParameterId, type SlotIndex } from "./types";
 
@@ -6,10 +7,26 @@ export function hasNativeBridge(): boolean {
   return !!functions?.includes("getPluginState") && !!functions.includes("setParameter");
 }
 export async function getPluginState() {
-  return readState(await getNativeFunction("getPluginState")());
+  const functions = window.__JUCE__?.initialisationData?.__juce__functions;
+  // The bundled schema supplies descriptors. Older hosts still return them.
+  return readState(
+    await getNativeFunction(
+      functions?.includes("getEditorState") ? "getEditorState" : "getPluginState",
+    )(),
+  );
 }
 export function updateParameter(id: ParameterId, value: number) {
-  return getNativeFunction("setParameter")(id, value);
+  // Older plugins expose only the snapshot-returning command. Both paths
+  // acknowledge each physical-unit edit with its own JUCE promise.
+  const functions = window.__JUCE__?.initialisationData?.__juce__functions;
+  const write = getNativeFunction(
+    functions?.includes("setParameterValue") ? "setParameterValue" : "setParameter",
+  );
+  if (profiling) {
+    const sent = performance.now();
+    return profileEdit(write(id, value), sent);
+  }
+  return write(id, value);
 }
 export function updateGesture(id: ParameterId, active: boolean) {
   return getNativeFunction("setGesture")(id, active);

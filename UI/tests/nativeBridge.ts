@@ -33,6 +33,7 @@ const baseSample = {
 } as const;
 export type Invocation = { name: string; params: unknown[] };
 type TestBridge = {
+  releaseInitial?: () => void;
   state: PluginState;
   calls: Invocation[];
   peaks: number[][];
@@ -44,9 +45,9 @@ declare global {
     __testBridge: TestBridge;
   }
 }
-export async function installNativeBridge(page: Page) {
+export async function installNativeBridge(page: Page, deferInitial = false) {
   await page.addInitScript(
-    ({ parameters, sample }) => {
+    ({ parameters, sample, deferInitial }) => {
       const nativeWindow = window as unknown as {
         __JUCE__: {
           initialisationData: Record<string, string[]>;
@@ -89,20 +90,24 @@ export async function installNativeBridge(page: Page) {
           if (eventId !== "__juce__invoke") return;
           bridge.calls.push({ name: payload.name, params: payload.params });
           let result: unknown = bridge.state;
-          if (payload.name === "setParameter") {
+          if (payload.name === "setParameter" || payload.name === "setParameterValue") {
             const [id, value] = payload.params as [ParameterId, number];
             bridge.state.parameters[id] = value;
+            if (payload.name === "setParameterValue") result = null;
           }
           if (payload.name === "getWaveform") {
             const [slot, revision] = payload.params as [SlotIndex, number];
             result = bridge.state.samples[slot].revision === revision ? bridge.peaks[slot] : [];
           }
-          queueMicrotask(() =>
-            nativeWindow.__JUCE__.backend.emitByBackend(
-              "__juce__complete",
-              JSON.stringify({ promiseId: payload.resultId, result }),
-            ),
-          );
+          const complete = () =>
+            queueMicrotask(() =>
+              nativeWindow.__JUCE__.backend.emitByBackend(
+                "__juce__complete",
+                JSON.stringify({ promiseId: payload.resultId, result }),
+              ),
+            );
+          if (deferInitial && payload.name === "getPluginState") bridge.releaseInitial = complete;
+          else complete();
         },
       };
     },
@@ -111,6 +116,7 @@ export async function installNativeBridge(page: Page) {
         descriptors.map((p) => [p.id, p.initial]),
       ) as PluginState["parameters"],
       sample: baseSample,
+      deferInitial,
     },
   );
 }

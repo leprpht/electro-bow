@@ -37,17 +37,26 @@ add_subdirectory("${JUCE_PATH}" JUCE)
 
 set(ELECTROBOW_UI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/UI")
 set(ELECTROBOW_UI_DIST_DIR "${ELECTROBOW_UI_DIR}/dist")
-set(ELECTROBOW_UI_FILES
-    "${ELECTROBOW_UI_DIST_DIR}/index.html"
-    "${ELECTROBOW_UI_DIST_DIR}/app.js"
-    "${ELECTROBOW_UI_DIST_DIR}/app.css")
-
 find_program(NPM_EXECUTABLE npm)
 if(NOT NPM_EXECUTABLE)
     message(FATAL_ERROR
         "ElectroBow: npm was not found. Install Node.js 20+ and npm, then run "
         "'npm ci' in UI/.")
 endif()
+
+option(ELECTROBOW_PROFILE_EDITOR "Build a diagnostic editor with native and browser startup timing" OFF)
+if(ELECTROBOW_PROFILE_EDITOR)
+    # Isolate instrumented assets from both UI/dist and the release BinaryData inputs.
+    set(ELECTROBOW_UI_DIST_DIR "${CMAKE_CURRENT_BINARY_DIR}/profile-ui")
+    set_source_files_properties(Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/GranularSamples.cpp
+        PROPERTIES COMPILE_DEFINITIONS ELECTROBOW_PROFILE_EDITOR=1)
+    set(_ui_build "${CMAKE_COMMAND}" -E env VITE_ELECTROBOW_PROFILE=1
+        "${NPM_EXECUTABLE}" run build -- --outDir "${ELECTROBOW_UI_DIST_DIR}")
+endif()
+set(ELECTROBOW_UI_FILES
+    "${ELECTROBOW_UI_DIST_DIR}/index.html"
+    "${ELECTROBOW_UI_DIST_DIR}/app.js"
+    "${ELECTROBOW_UI_DIST_DIR}/app.css")
 
 if(NOT EXISTS "${ELECTROBOW_UI_DIR}/node_modules")
     message(FATAL_ERROR
@@ -56,7 +65,7 @@ if(NOT EXISTS "${ELECTROBOW_UI_DIR}/node_modules")
 endif()
 
 foreach(UI_FILE IN LISTS ELECTROBOW_UI_FILES)
-    if(NOT EXISTS "${UI_FILE}")
+    if(NOT ELECTROBOW_PROFILE_EDITOR AND NOT EXISTS "${UI_FILE}")
         message(FATAL_ERROR
             "ElectroBow: built UI assets are missing. Run 'npm run build' in UI/ "
             "before configuring CMake.")
@@ -75,9 +84,12 @@ list(APPEND ELECTROBOW_UI_SOURCES
     "${ELECTROBOW_UI_DIR}/tsconfig.json"
     "${ELECTROBOW_UI_DIR}/vite.config.ts")
 
+if(NOT ELECTROBOW_PROFILE_EDITOR)
+    set(_ui_build "${NPM_EXECUTABLE}" run build)
+endif()
 add_custom_command(
     OUTPUT ${ELECTROBOW_UI_FILES}
-    COMMAND "${NPM_EXECUTABLE}" run build
+    COMMAND ${_ui_build}
     WORKING_DIRECTORY "${ELECTROBOW_UI_DIR}"
     DEPENDS ${ELECTROBOW_UI_SOURCES}
     COMMENT "Building ElectroBow React/Tailwind UI"
@@ -377,7 +389,11 @@ if(BUILD_TESTING)
         COMMAND ElectroBowPitchDetectorTests)
 
     # Test the same processor, editor, Rust archive and embedded resources as the plugin.
-    foreach(test_name IN ITEMS GranularProcessorTests EditorSmokeTests)
+    set(_editor_tests GranularProcessorTests EditorSmokeTests)
+    if(ELECTROBOW_PROFILE_EDITOR)
+        list(APPEND _editor_tests EditorStartupBench)
+    endif()
+    foreach(test_name IN LISTS _editor_tests)
         set(target ElectroBow${test_name})
         add_executable(${target} tests/${test_name}.cpp)
         target_compile_features(${target} PRIVATE cxx_std_17)
@@ -386,7 +402,11 @@ if(BUILD_TESTING)
         target_compile_definitions(${target} PRIVATE
             $<TARGET_PROPERTY:ElectroBow,COMPILE_DEFINITIONS>)
         target_link_libraries(${target} PRIVATE ElectroBow)
-        add_test(NAME ${target} COMMAND ${target})
+        if(test_name STREQUAL "EditorStartupBench")
+            add_test(NAME ${target} COMMAND ${target} empty 800)
+        else()
+            add_test(NAME ${target} COMMAND ${target})
+        endif()
     endforeach()
     set_tests_properties(ElectroBowEditorSmokeTests PROPERTIES TIMEOUT 150)
 

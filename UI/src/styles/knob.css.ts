@@ -22,7 +22,7 @@ export const dial = style({
   width: diameter,
   aspectRatio: "1",
   borderRadius: "50%",
-  ":focus-within": keyboardFocus,
+  selectors: { ".app-shell:not([data-pointer-focus]) &:focus-within": keyboardFocus },
   "::before": {
     content: '""',
     position: "absolute",
@@ -108,6 +108,7 @@ export const value = style({
   pointerEvents: "none",
   opacity: 0,
   selectors: {
-    [`${control}:hover &, ${control}:focus-within &, ${control}[data-dragging] &`]: { opacity: 1 },
+    [`${control}:hover &, .app-shell:not([data-pointer-focus]) ${control}:focus-within &, ${control}[data-dragging] &`]:
+      { opacity: 1 },
   },
 });

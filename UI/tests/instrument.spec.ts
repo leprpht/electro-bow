@@ -249,3 +249,110 @@ for (const size of [
     expect(errors).toEqual([]);
   });
 }
+
+test("keyboard rings and pointer readouts follow the input modality across knob sizes", async ({
+  page,
+}, info) => {
+  await installNativeBridge(page);
+  await page.goto("/");
+  await expect(page.locator("[data-connection]")).toHaveText("Connected");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#gAttack")).toBeFocused();
+  await expect(page.locator("#gAttack").locator("..")).toHaveCSS("outline-style", "solid");
+  for (const id of ["gAttack", "gSensitivity", "aDensity"]) {
+    const input = page.locator("#" + id);
+    const dial = input.locator("..");
+    const box = (await input.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await expect(input).toBeFocused();
+    await expect(dial).toHaveCSS("outline-style", "none");
+    await page.screenshot({ path: info.outputPath(id + "-down.png") });
+    await page.keyboard.down("Shift");
+    await page.mouse.move(x, y - 16, { steps: 4 });
+    await expect(dial).toHaveCSS("outline-style", "none");
+    await expect(input.locator("../..").locator("output")).toHaveCSS("opacity", "1");
+    await page.screenshot({ path: info.outputPath(id + "-drag.png") });
+    await page.keyboard.up("Shift");
+    await page.mouse.up();
+    await expect(dial).toHaveCSS("outline-style", "none");
+    await input.press("ArrowRight");
+    await expect(dial).toHaveCSS("outline-style", "solid");
+  }
+});
+
+test("losing pointer capture ends the active automation gesture once", async ({ page }) => {
+  await installNativeBridge(page);
+  await page.goto("/");
+  await expect(page.locator("[data-connection]")).toHaveText("Connected");
+  const input = page.locator("#gSensitivity");
+  await input.evaluate((el) =>
+    el.addEventListener(
+      "gotpointercapture",
+      (event) => el.releasePointerCapture((event as PointerEvent).pointerId),
+      { once: true },
+    ),
+  );
+  await input.hover();
+  await page.mouse.down();
+  const box = (await input.boundingBox())!;
+  await page.mouse.move(box.x, box.y, { steps: 3 });
+  await expect(page.locator("[data-dragging]")).toHaveCount(0);
+  await page.mouse.up();
+  expect(
+    await page.evaluate(() => window.__testBridge.calls.filter((c) => c.name === "setGesture")),
+  ).toEqual([
+    { name: "setGesture", params: ["gSensitivity", true] },
+    { name: "setGesture", params: ["gSensitivity", false] },
+  ]);
+});
+
+test("restored controls first appear with valid host state and an older reply cannot overwrite an event", async ({
+  page,
+}) => {
+  await installNativeBridge(page, true);
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__testBridge.releaseInitial);
+  await expect(page.getByRole("slider")).toHaveCount(0);
+  await page.evaluate(() => {
+    const state = structuredClone(window.__testBridge.state);
+    state.parameters.gSensitivity = 73;
+    state.parameters.gFreeze = 1;
+    window.__testBridge.raw(state);
+    window.__testBridge.releaseInitial!();
+  });
+  await expect(page.locator("#gSensitivity")).toHaveValue("73");
+  await expect(page.getByRole("switch")).toBeChecked();
+});
+
+test("the compact parameter acknowledgement preserves every drag update and gesture boundary", async ({
+  page,
+}) => {
+  await installNativeBridge(page);
+  await page.goto("/");
+  await expect(page.locator("[data-connection]")).toHaveText("Connected");
+  await page.evaluate(() =>
+    window.__JUCE__!.initialisationData.__juce__functions.push("setParameterValue"),
+  );
+  const input = page.locator("#gSensitivity");
+  await input.hover();
+  const box = (await input.boundingBox())!;
+  await page.mouse.down();
+  for (const delta of [9, 18, 27]) {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - delta);
+    await expect(input).toHaveValue(String(55 + delta / 1.8));
+  }
+  await page.mouse.up();
+  expect(
+    await page.evaluate(() => window.__testBridge.calls.filter((c) => c.name !== "getPluginState")),
+  ).toEqual([
+    { name: "setGesture", params: ["gSensitivity", true] },
+    ...[60, 65, 70].map((value) => ({
+      name: "setParameterValue",
+      params: ["gSensitivity", value],
+    })),
+    { name: "setGesture", params: ["gSensitivity", false] },
+  ]);
+});

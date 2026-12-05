@@ -48,6 +48,15 @@ class ElectroBowAudioProcessor final : public juce::AudioProcessor {
     void getStateInformation(juce::MemoryBlock&) override;
     void setStateInformation(const void*, int) override;
 
+    struct UiSnapshot {
+        std::array<float, EB_GRANULAR_PARAM_COUNT> parameters;
+        std::array<float, 2> centers;
+        float level;
+        std::array<GranularSamples::Metadata, 2> slots;
+        bool operator==(const UiSnapshot&) const;
+        juce::var toVar(bool descriptors = false) const;
+    };
+    UiSnapshot getUiSnapshot() const;
     juce::var getUiState(bool descriptors = false) const;
     void setUiParameter(const juce::String&, float);
     void setUiGesture(const juce::String&, bool);
