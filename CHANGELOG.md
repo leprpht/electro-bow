@@ -5,6 +5,13 @@ All notable changes to ElectroBow are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.2] - 2026-12-05
+
+### Changed
+
+- Redesigned the ElectroBow Granular editor with a textured ivory faceplate, raised dials with copper pointers, recessed waveform displays, and a Freeze lever with a state indicator.
+- Kept all 24 rotary controls, both sample slots, and host automation behavior intact. [Before](docs/granular/editor-before.png) · [After](docs/granular/editor.png)
+
 ## [2.0.1] - 2026-12-04
 
 - Rebalanced the two granular layers with energy-based overlap compensation, a wider Level range and a stronger response to ordinary guitar input.
